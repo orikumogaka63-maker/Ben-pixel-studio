@@ -24,7 +24,7 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 </head>
 <body>
 <header class="top"><div class="wrap"><nav>
-  <a class="brand" href="#home" style="text-decoration:none">BEN <span>GRAPHIX</span></a>
+  <a class="brand" href="#home" style="text-decoration:none">BEN <span>PIXEL STUDIO</span></a>
   <div class="links"><a href="#samples">Samples</a><a href="#order">Order a poster</a><a href="#how">How it works</a><a href="#customer">My orders</a><a href="#admin">Admin area</a></div>
 </nav></div></header>
 <main>
@@ -70,7 +70,7 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 </section>
 
 <section id="order">
- <div class="section-head"><div><div class="eyebrow">Start a project</div><h2>Request your poster</h2><div class="muted">Complete the form. We'll review your request and confirm the price.</div></div></div>
+ <div class="section-head"><div><div class="eyebrow">Start a project</div><h2>Request your poster</h2><div class="muted">Complete the form. Your request will be securely saved for the studio to review.</div></div></div>
  <div class="two">
   <form class="panel" id="orderForm">
    <label for="customer">Your name</label><input id="customer" required maxlength="80" placeholder="Full name">
@@ -80,9 +80,10 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
    <label for="size">Preferred format</label><select id="size"><option>Social media post</option><option>Instagram story / status</option><option>A4 poster</option><option>Other / please advise</option></select>
    <label for="details">What should appear on the poster?</label><textarea id="details" required maxlength="1500" placeholder="Add the exact wording, date, venue, colours and style you want..."></textarea>
    <label for="reference">Reference image (optional)</label><input id="reference" type="file" accept="image/*">
-   <p class="muted" style="font-size:.82rem">Prototype note: this demo form does not upload files to a server. Don't enter sensitive information.</p>
+   <p class="muted" style="font-size:.82rem">Your request is sent to the BEN PIXEL STUDIO database. Do not include passwords or other sensitive information.</p>
    <button class="btn" type="submit">Submit poster request</button>
    <div id="formMessage" class="success hidden" role="status" style="margin-top:12px"></div>
+   <div id="connectionMessage" class="muted" role="status" style="margin-top:10px;font-size:.82rem">Connecting to the studio database…</div>
   </form>
   <aside class="panel"><div class="eyebrow">Before you order</div><h3>Make your idea clear</h3><p class="muted">Include the exact text, preferred colours, size, deadline and any logos or photos you want included.</p><div class="note"><b>Payment & delivery</b><br>Price and payment instructions should be confirmed with the designer. Final files are intended to unlock only after the payment provider verifies full payment.</div><h3 style="margin-top:24px">Need help?</h3><p class="muted">Add your official business email and WhatsApp contact here before publishing this website.</p></aside>
  </div>
@@ -109,7 +110,7 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 
 <section id="admin">
  <div class="section-head"><div><div class="eyebrow">Studio workspace</div><h2>Admin area preview</h2><div class="muted">A visual prototype of the tools the studio owner will use.</div></div></div>
- <div class="note" style="margin-bottom:15px"><b>Demo only — not secure admin access.</b> This page has no real login, server database, payment verification or email sending. Do not publish customer data or use this demo to accept payments. A secure backend must be added before launch.</div>
+ <div class="note" style="margin-bottom:15px"><b>Admin preview only — not connected to live customer records.</b> This section is a visual preview only. It does not expose live customer orders or provide admin login, payment verification or email sending. Do not enter admin credentials here.</div>
   <div class="two" style="margin-top:18px">
    <div class="panel">
     <h3>Admin sign-in preview</h3>
@@ -147,9 +148,23 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 </div>
 </main>
 <footer class="footer"><div class="wrap">© <span id="year"></span> BEN PIXEL STUDIO · Your Vision. Our Creativity. <span style="float:right">Design with purpose.</span></div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const orders=[];
 const $=id=>document.getElementById(id);
+const SUPABASE_URL="https://gzxcwvaxolswxgtqwdsd.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_I74iIkYWyhAtV94Vr9Aomg_iSMmA4jF";
+let db=null;
+try {
+  if (window.supabase?.createClient) {
+    db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+    $("connectionMessage").textContent="Connected to BEN PIXEL STUDIO database.";
+  } else {
+    $("connectionMessage").textContent="Database library could not load. Check your internet connection and refresh.";
+  }
+} catch (err) {
+  $("connectionMessage").textContent="Database connection could not be started. Please refresh and try again.";
+}
 $("year").textContent=new Date().getFullYear();
 document.querySelectorAll(".sample-order").forEach(link=>{
  link.addEventListener("click",()=>{
@@ -158,35 +173,92 @@ document.querySelectorAll(".sample-order").forEach(link=>{
   $("category").value=map[cat]||"Other";
  });
 });
-$("orderForm").addEventListener("submit",e=>{
- e.preventDefault();
- const order={id:"BG-"+Date.now().toString().slice(-7),name:$("customer").value,email:$("email").value,contact:$("contact").value,category:$("category").value,size:$("size").value,details:$("details").value,status:"Request received",fileName:"",payment:"Not verified"};
- orders.unshift(order);renderOrders();$("formMessage").textContent="Thanks! Your demo request "+order.id+" has been added to this browser's admin preview. This prototype has not sent it to BEN PIXEL STUDIO."; $("formMessage").classList.remove("hidden");e.target.reset();
-});
-function renderOrders(){
- $("ordersList").innerHTML="";
- $("demoOrder").innerHTML="";
- if(!orders.length){$("ordersList").innerHTML='<p class="muted">No demo orders yet. Submit the request form above to see one here.</p>';return;}
- orders.forEach((o,i)=>{
-  const el=document.createElement("div");el.className="order";
-  const title=document.createElement("div");title.className="order-top";
-  const strong=document.createElement("b");strong.textContent=o.id+" · "+o.category;
-  const tag=document.createElement("span");tag.className="tag";tag.textContent=o.status;
-  title.append(strong,tag);
-  const desc=document.createElement("p");desc.className="muted";desc.textContent=o.name+" · "+o.email+" · "+o.size;
-  const detail=document.createElement("p");detail.textContent=o.details;
-  const file=document.createElement("p");file.className="muted";file.textContent=o.fileName?"Selected file: "+o.fileName:"No final file attached";
-  el.append(title,desc,detail,file);$("ordersList").append(el);
-  const opt=document.createElement("option");opt.value=String(i);opt.textContent=o.id+" — "+o.name;$("demoOrder").append(opt);
- });
+
+// Load any sample records later added to the poster_samples table.
+async function loadDatabaseSamples(){
+ if(!db) return;
+ const grid=document.querySelector(".samples-grid");
+ try {
+  const {data,error}=await db.from("poster_samples").select("id,title,description,category,image_url,created_at").order("created_at",{ascending:false});
+  if(error) throw error;
+  (data||[]).filter(x=>x.image_url).forEach(item=>{
+   const card=document.createElement("article"); card.className="card sample-card";
+   const img=document.createElement("img"); img.src=item.image_url; img.alt=item.title||"Poster sample"; img.loading="lazy"; img.style.cssText="width:100%;height:190px;object-fit:cover;border-radius:13px";
+   const h=document.createElement("h3"); h.textContent=item.title||"Poster sample";
+   const p=document.createElement("p"); p.textContent=item.description||item.category||"BEN PIXEL STUDIO design";
+   card.append(img,h,p); grid.append(card);
+  });
+ } catch(err) {
+  console.warn("Could not load database poster samples:",err.message);
+ }
 }
-$("showOrders").onclick=()=>{$("adminOrders").classList.remove("hidden");$("uploadArea").classList.add("hidden");};
-$("showUpload").onclick=()=>{$("uploadArea").classList.remove("hidden");$("adminOrders").classList.add("hidden");};
-$("attachFile").onclick=()=>{
- const i=Number($("demoOrder").value),f=$("finalFile").files[0];
- if(!orders[i]||!f){$("uploadMessage").textContent="Choose an order and a file first.";$("uploadMessage").classList.remove("hidden");return;}
- orders[i].fileName=f.name;renderOrders();$("uploadMessage").textContent="File selected for this demo order. Real delivery must wait for verified full payment in the secure production system.";$("uploadMessage").classList.remove("hidden");
+loadDatabaseSamples();
+
+$("orderForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const message=$("formMessage"); message.classList.remove("hidden");
+ if(!db){message.textContent="The database connection is unavailable. Please refresh and try again later.";return;}
+ const email=$("email").value.trim();
+ const phone=$("contact").value.trim();
+ const orderCode="BPS-"+Date.now().toString().slice(-8);
+ const row={
+  customer_name:$("customer").value.trim(),
+  customer_email:email,
+  contact:phone||email,
+  design_type:$("category").value,
+  preferred_format:$("size").value,
+  instructions:$("details").value.trim(),
+  order_code:orderCode,
+  status:"pending"
+ };
+ const button=e.target.querySelector('button[type="submit"]'); button.disabled=true; button.textContent="Submitting…";
+ try {
+  const {error}=await db.from("orders").insert([row]);
+  if(error) throw error;
+  message.textContent="Thank you! Your request has been saved. Keep this order reference: "+orderCode+". The studio will contact you to confirm the price and next steps.";
+  e.target.reset();
+ } catch(err) {
+  console.error("Order submission failed:",err);
+  message.textContent="Your request could not be saved. Please try again later. If this continues, contact the studio.";
+ } finally {
+  button.disabled=false; button.textContent="Submit poster request";
+ }
+});
+
+// The customer tracker and admin area remain previews until secure server-side
+// lookup, authentication and payment workflows are added.
+$("trackButton").onclick=()=>{
+ const result=$("trackResult"); result.textContent="Online order tracking is not enabled yet. Keep your order reference and contact the studio for an update."; result.classList.remove("hidden");
+};
+$("adminLoginPreview").onclick=()=>{
+ const m=$("adminLoginMessage"); m.textContent="Admin sign-in is not enabled on this public page. Do not enter a real password here."; m.classList.remove("hidden");
 };
 </script>
+
+<style>
+#bps-wa-launcher{position:fixed;right:18px;bottom:20px;z-index:9998;border:0;border-radius:999px;background:#25D366;color:#fff;padding:13px 18px;font-weight:700;font-size:15px;box-shadow:0 5px 18px #0003;display:flex;align-items:center;gap:9px;cursor:pointer}
+#bps-wa-launcher svg{width:23px;height:23px;fill:currentColor}
+#bps-wa-panel{position:fixed;right:18px;bottom:82px;z-index:9999;width:min(290px,calc(100vw - 36px));background:#fff;color:#17211b;border:1px solid #dce7df;border-radius:16px;padding:16px;box-shadow:0 8px 28px #0003;display:none}
+#bps-wa-panel.open{display:block}
+#bps-wa-panel h3{margin:0 0 6px;font-size:17px}
+#bps-wa-panel p{margin:0 0 12px;color:#53645a;font-size:13px}
+.bps-wa-choice{display:block;text-decoration:none;background:#e9f9ef;color:#126b36;border-radius:10px;padding:12px;margin-top:8px;font-weight:700}
+.bps-wa-choice small{display:block;font-weight:400;margin-top:3px}
+@media(max-width:480px){#bps-wa-launcher{right:14px;bottom:14px;padding:12px 15px}#bps-wa-panel{right:14px;bottom:72px}}
+</style>
+<button id="bps-wa-launcher" type="button" aria-expanded="false" aria-controls="bps-wa-panel" aria-label="Contact BEN PIXEL STUDIO on WhatsApp">
+ <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 .0C7.2 0 .1 7.1.1 15.9c0 2.8.7 5.5 2.1 7.9L0 32l8.4-2.2a15.9 15.9 0 0 0 7.6 1.9h.1C24.9 31.7 32 24.6 32 15.9 32 7.1 24.8 0 16 0zm0 28.9c-2.3 0-4.6-.6-6.6-1.8l-.5-.3-5 1.3 1.3-4.9-.3-.5a13 13 0 1 1 11.1 6.2zm7.1-9.7c-.4-.2-2.3-1.1-2.7-1.2-.4-.1-.6-.2-.9.2-.3.4-1 1.2-1.2 1.4-.2.3-.5.3-.9.1-.4-.2-1.7-.6-3.2-2-1.2-1.1-2-2.4-2.2-2.8-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.3 0-.5 0-.7-.1-.2-.9-2.1-1.2-2.8-.3-.7-.6-.6-.9-.6h-.8c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.1s1.3 3.5 1.5 3.7c.2.3 2.6 4 6.3 5.6.9.4 1.6.6 2.1.8.9.3 1.7.3 2.3.2.7-.1 2.3-.9 2.6-1.8.3-.9.3-1.6.2-1.8-.1-.2-.4-.3-.8-.5z"/></svg>
+ WhatsApp us
+</button>
+<div id="bps-wa-panel" role="dialog" aria-label="Choose a WhatsApp contact">
+ <h3>Chat with BEN PIXEL STUDIO</h3>
+ <p>Choose which WhatsApp number to contact.</p>
+ <a class="bps-wa-choice" href="https://wa.me/254728462920?text=Hello%20BEN%20PIXEL%20STUDIO%2C%20I%20would%20like%20to%20order%20a%20poster." target="_blank" rel="noopener noreferrer">WhatsApp contact 1<small>0728 462 920</small></a>
+ <a class="bps-wa-choice" href="https://wa.me/254726507024?text=Hello%20BEN%20PIXEL%20STUDIO%2C%20I%20would%20like%20to%20order%20a%20poster." target="_blank" rel="noopener noreferrer">WhatsApp contact 2<small>0726 507 024</small></a>
+</div>
+<script>
+(()=>{const b=document.getElementById('bps-wa-launcher');const p=document.getElementById('bps-wa-panel');if(!b||!p)return;b.addEventListener('click',()=>{const open=p.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});document.addEventListener('click',e=>{if(!p.contains(e.target)&&!b.contains(e.target)){p.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();
+</script>
+
 </body>
 </html>
