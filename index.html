@@ -70,22 +70,23 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 </section>
 
 <section id="order">
- <div class="section-head"><div><div class="eyebrow">Start a project</div><h2>Request your poster</h2><div class="muted">Complete the form. Your request will be securely saved for the studio to review.</div></div></div>
+ <div class="section-head"><div><div class="eyebrow">Start a project</div><h2>Request your poster</h2><div class="muted">Complete the form to send your design request to BEN PIXEL STUDIO.</div></div></div>
  <div class="two">
   <form class="panel" id="orderForm">
    <label for="customer">Your name</label><input id="customer" required maxlength="80" placeholder="Full name">
    <label for="email">Email address</label><input id="email" type="email" required maxlength="120" placeholder="you@example.com">
    <label for="contact">Phone / WhatsApp (optional)</label><input id="contact" maxlength="40" placeholder="Your contact number">
-   <label for="category">Poster type</label><select id="category" required><option value="">Choose a category</option><option>Birthday</option><option>Church event</option><option>Business advertisement</option><option>School event</option><option>Wedding</option><option>Music / entertainment</option><option>Other</option></select>
+   <label for="category">Poster type</label><select id="category" required><option value="">Choose a category</option><option value="Birthday">Birthday — KES 100</option><option value="Church">Church — KES 100</option><option value="Graduation">Graduation — KES 100</option><option value="Event">Event — KES 100</option><option value="Business advertisement">Business advertisement — KES 150</option><option value="Music promotion">Music promotion — KES 100</option><option value="Product promotion">Product promotion — KES 100</option><option value="Wedding">Wedding — KES 150</option><option value="School">School — KES 100</option><option value="Campaign">Campaign — KES 100</option><option value="Sports">Sports — KES 100</option><option value="Social media">Social media — KES 100</option></select>
+   <div class="note" id="priceEstimate" style="margin-top:12px">Choose a poster type to see its price. Prices are estimates in Kenyan shillings.</div>
    <label for="size">Preferred format</label><select id="size"><option>Social media post</option><option>Instagram story / status</option><option>A4 poster</option><option>Other / please advise</option></select>
    <label for="details">What should appear on the poster?</label><textarea id="details" required maxlength="1500" placeholder="Add the exact wording, date, venue, colours and style you want..."></textarea>
-   <label for="reference">Reference image (optional)</label><input id="reference" type="file" accept="image/*">
-   <p class="muted" style="font-size:.82rem">Your request is sent to the BEN PIXEL STUDIO database. Do not include passwords or other sensitive information.</p>
+   <label for="reference">Reference image (optional)</label><input id="reference" type="file" accept="image/*"><p class="muted" style="font-size:.82rem">Reference-image upload is not active yet. After submitting your request, send any reference image to us on WhatsApp.</p>
+   <p class="muted" style="font-size:.82rem">Your order details will be submitted to the studio database if the connection is available. Do not include passwords or other sensitive information.</p>
    <button class="btn" type="submit">Submit poster request</button>
    <div id="formMessage" class="success hidden" role="status" style="margin-top:12px"></div>
    <div id="connectionMessage" class="muted" role="status" style="margin-top:10px;font-size:.82rem">Connecting to the studio database…</div>
   </form>
-  <aside class="panel"><div class="eyebrow">Before you order</div><h3>Make your idea clear</h3><p class="muted">Include the exact text, preferred colours, size, deadline and any logos or photos you want included.</p><div class="note"><b>Payment & delivery</b><br>Price and payment instructions should be confirmed with the designer. Final files are intended to unlock only after the payment provider verifies full payment.</div><h3 style="margin-top:24px">Need help?</h3><p class="muted">Add your official business email and WhatsApp contact here before publishing this website.</p></aside>
+  <aside class="panel"><div class="eyebrow">Before you order</div><h3>Make your idea clear</h3><p class="muted">Include the exact text, preferred colours, size, deadline and any logos or photos you want included.</p><div class="note"><b>Payment & delivery</b><br>Prices are shown beside each poster type. Payment is arranged with the studio after your request is reviewed. M-PESA checkout and automatic final-file delivery are not active yet. Never send money until you receive confirmed payment instructions.</div><h3 style="margin-top:24px">Need help?</h3><p class="muted">Use the WhatsApp button at the bottom of this page to contact the studio or send reference images.</p></aside>
  </div>
 </section>
 
@@ -169,10 +170,19 @@ $("year").textContent=new Date().getFullYear();
 document.querySelectorAll(".sample-order").forEach(link=>{
  link.addEventListener("click",()=>{
   const cat=link.dataset.category;
-  const map={"Birthday":"Birthday","Graduation":"School event","Church":"Church event","Business":"Business advertisement","Wedding":"Wedding","Live":"Music / entertainment","Real":"Business advertisement","Restaurant":"Business advertisement","School":"School event","End":"Other","Fitness":"Other","Big":"Business advertisement"};
+  const map={"Birthday":"Birthday","Graduation":"Graduation","Church":"Church","Business":"Business advertisement","Wedding":"Wedding","Live":"Music promotion","Real":"Product promotion","Restaurant":"Product promotion","School":"School","End":"Event","Fitness":"Sports","Big":"Business advertisement"};
   $("category").value=map[cat]||"Other";
  });
 });
+
+const posterPrices={"Birthday":100,"Church":100,"Graduation":100,"Event":100,"Business advertisement":150,"Music promotion":100,"Product promotion":100,"Wedding":150,"School":100,"Campaign":100,"Sports":100,"Social media":100};
+function updatePriceEstimate(){
+ const category=$("category").value;
+ const box=$("priceEstimate");
+ if(!box)return;
+ box.textContent=category&&posterPrices[category]!==undefined?"Estimated design price: KES "+posterPrices[category]+". Confirm the final details with the studio before payment.":"Choose a poster type to see its price. Prices are estimates in Kenyan shillings.";
+}
+$("category").addEventListener("change",updatePriceEstimate);
 
 // Load any sample records later added to the poster_samples table.
 async function loadDatabaseSamples(){
