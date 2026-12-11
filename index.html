@@ -219,7 +219,8 @@ $("orderForm").addEventListener("submit",async e=>{
   preferred_format:$("size").value,
   instructions:$("details").value.trim(),
   order_code:orderCode,
-  status:"pending"
+  status:"pending",
+  payment_status:"pending"
  };
  const button=e.target.querySelector('button[type="submit"]'); button.disabled=true; button.textContent="Submitting…";
  try {
