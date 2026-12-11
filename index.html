@@ -75,7 +75,7 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
   <form class="panel" id="orderForm">
    <label for="customerName">Your name</label><input id="customerName" required maxlength="80" placeholder="Full name">
    <label for="email">Email address</label><input id="email" type="email" required maxlength="120" placeholder="you@example.com">
-   <label for="contact">Phone / WhatsApp (optional)</label><input id="contact" maxlength="40" placeholder="Your contact number">
+   <label for="contact">M-Pesa phone / WhatsApp number</label><input id="contact" type="tel" required maxlength="20" placeholder="07XXXXXXXX or 2547XXXXXXXX">
    <label for="category">Poster type</label><select id="category" required><option value="">Choose a category</option><option value="Birthday">Birthday — KES 100</option><option value="Church">Church — KES 100</option><option value="Graduation">Graduation — KES 100</option><option value="Event">Event — KES 100</option><option value="Business advertisement">Business advertisement — KES 150</option><option value="Music promotion">Music promotion — KES 100</option><option value="Product promotion">Product promotion — KES 100</option><option value="Wedding">Wedding — KES 150</option><option value="School">School — KES 100</option><option value="Campaign">Campaign — KES 100</option><option value="Sports">Sports — KES 100</option><option value="Social media">Social media — KES 100</option></select>
    <div class="note" id="priceEstimate" style="margin-top:12px">Choose a poster type to see its price. Prices are estimates in Kenyan shillings.</div>
    <label for="size">Preferred format</label><select id="size"><option>Social media post</option><option>Instagram story / status</option><option>A4 poster</option><option>Other / please advise</option></select>
@@ -86,7 +86,7 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
    <div id="formMessage" class="success hidden" role="status" style="margin-top:12px"></div>
    <div id="connectionMessage" class="muted" role="status" style="margin-top:10px;font-size:.82rem">Connecting to the studio database…</div>
   </form>
-  <aside class="panel"><div class="eyebrow">Before you order</div><h3>Make your idea clear</h3><p class="muted">Include the exact text, preferred colours, size, deadline and any logos or photos you want included.</p><div class="note"><b>Payment & delivery</b><br>Prices are shown beside each poster type. Payment is arranged with the studio after your request is reviewed. M-PESA checkout and automatic final-file delivery are not active yet. Never send money until you receive confirmed payment instructions.</div><h3 style="margin-top:24px">Need help?</h3><p class="muted">Use the WhatsApp button at the bottom of this page to contact the studio or send reference images.</p></aside>
+  <aside class="panel"><div class="eyebrow">Before you order</div><h3>Make your idea clear</h3><p class="muted">Include the exact text, preferred colours, size, deadline and any logos or photos you want included.</p><div class="note"><b>Payment & delivery</b><br>Prices are shown beside each poster type. Payment is arranged with the studio after your request is reviewed. M-Pesa checkout is currently a Sandbox test only. Do not treat a test prompt as a live payment. Automatic final-file delivery is not active yet. Never send money until you receive confirmed payment instructions.</div><h3 style="margin-top:24px">Need help?</h3><p class="muted">Use the WhatsApp button at the bottom of this page to contact the studio or send reference images.</p></aside>
  </div>
 </section>
 
@@ -210,11 +210,12 @@ $("orderForm").addEventListener("submit",async e=>{
  if(!db){message.textContent="The database connection is unavailable. Please refresh and try again later.";return;}
  const email=$("email").value.trim();
  const phone=$("contact").value.trim();
- const orderCode="BPS-"+Date.now().toString().slice(-8);
+ const randomPart=String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,"0");
+ const orderCode="BPS-"+randomPart;
  const row={
   customer_name:$("customerName").value.trim(),
   customer_email:email,
-  contact:phone||email,
+  contact:phone,
   design_type:$("category").value,
   preferred_format:$("size").value,
   instructions:$("details").value.trim(),
@@ -226,11 +227,22 @@ $("orderForm").addEventListener("submit",async e=>{
  try {
   const {error}=await db.from("orders").insert([row]);
   if(error) throw error;
-  message.textContent="Thank you! Your request has been saved. Keep this order reference: "+orderCode+". The studio will contact you to confirm the price and next steps.";
+  message.textContent="Your order is saved. Reference: "+orderCode+". Starting M-Pesa Sandbox test checkout…";
+  const response=await fetch(SUPABASE_URL+"/functions/v1/mpesa-stk-push",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},
+   body:JSON.stringify({order_code:orderCode,phone})
+  });
+  const result=await response.json();
+  if(!response.ok||!result.ok){
+   message.textContent="Your order is saved (reference "+orderCode+"), but the Sandbox payment prompt could not start: "+(result.error||"Please contact the studio. No payment is confirmed.");
+  }else{
+   message.textContent="Order saved: "+orderCode+". "+(result.message||"Check your phone for the Sandbox test prompt.")+" This is a test only, not a live payment.";
+  }
   e.target.reset();
  } catch(err) {
   console.error("Order submission failed:",err);
-  message.textContent="Your request could not be saved. Please try again later. If this continues, contact the studio.";
+  message.textContent="Your request could not be saved or checked out. Please try again later. If this continues, contact the studio.";
  } finally {
   button.disabled=false; button.textContent="Submit poster request";
  }
