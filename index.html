@@ -73,7 +73,7 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
  <div class="section-head"><div><div class="eyebrow">Start a project</div><h2>Request your poster</h2><div class="muted">Complete the form to send your design request to BEN PIXEL STUDIO.</div></div></div>
  <div class="two">
   <form class="panel" id="orderForm">
-   <label for="customer">Your name</label><input id="customer" required maxlength="80" placeholder="Full name">
+   <label for="customerName">Your name</label><input id="customerName" required maxlength="80" placeholder="Full name">
    <label for="email">Email address</label><input id="email" type="email" required maxlength="120" placeholder="you@example.com">
    <label for="contact">Phone / WhatsApp (optional)</label><input id="contact" maxlength="40" placeholder="Your contact number">
    <label for="category">Poster type</label><select id="category" required><option value="">Choose a category</option><option value="Birthday">Birthday — KES 100</option><option value="Church">Church — KES 100</option><option value="Graduation">Graduation — KES 100</option><option value="Event">Event — KES 100</option><option value="Business advertisement">Business advertisement — KES 150</option><option value="Music promotion">Music promotion — KES 100</option><option value="Product promotion">Product promotion — KES 100</option><option value="Wedding">Wedding — KES 150</option><option value="School">School — KES 100</option><option value="Campaign">Campaign — KES 100</option><option value="Sports">Sports — KES 100</option><option value="Social media">Social media — KES 100</option></select>
@@ -212,7 +212,7 @@ $("orderForm").addEventListener("submit",async e=>{
  const phone=$("contact").value.trim();
  const orderCode="BPS-"+Date.now().toString().slice(-8);
  const row={
-  customer_name:$("customer").value.trim(),
+  customer_name:$("customerName").value.trim(),
   customer_email:email,
   contact:phone||email,
   design_type:$("category").value,
