@@ -92,58 +92,33 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 
 
 <section id="customer">
- <div class="section-head"><div><div class="eyebrow">Customer account</div><h2>Track your poster order</h2><div class="muted">A preview of the customer portal for checking order progress and accessing completed designs.</div></div></div>
- <div class="two">
-  <div class="panel">
-   <h3>Find your order</h3>
-   <label for="trackOrder">Order reference</label><input id="trackOrder" placeholder="Example: BG-1234567">
-   <label for="trackEmail">Email used when ordering</label><input id="trackEmail" type="email" placeholder="you@example.com">
-   <button class="btn" id="trackButton" type="button">Check order status</button>
-   <div id="trackResult" class="success hidden" role="status" style="margin-top:12px"></div>
-  </div>
-  <div class="panel">
-   <h3>Your customer portal</h3>
-   <p class="muted">In the production version, customers will be able to create accounts, see their orders, review previews and download their final poster after verified full payment.</p>
-   <div class="note">Secure customer sign-in and order history require a connected authentication service and database. This front-end preview does not create real accounts.</div>
-  </div>
+ <div class="section-head"><div><div class="eyebrow">Customer support</div><h2>Need an order update?</h2><div class="muted">Keep your order reference safe and contact the studio for progress updates.</div></div></div>
+ <div class="panel">
+  <p>After submitting an order, use the reference shown on screen when contacting BEN PIXEL STUDIO. The studio will confirm your design details and payment status.</p>
+  <p class="muted">Customer accounts and a private self-service order history are still being prepared. Final poster downloads will only be enabled after secure payment verification and private file delivery are fully tested.</p>
  </div>
 </section>
 
 <section id="admin">
- <div class="section-head"><div><div class="eyebrow">Studio workspace</div><h2>Admin area preview</h2><div class="muted">A visual prototype of the tools the studio owner will use.</div></div></div>
- <div class="note" style="margin-bottom:15px"><b>Admin preview only — not connected to live customer records.</b> This section is a visual preview only. It does not expose live customer orders or provide admin login, payment verification or email sending. Do not enter admin credentials here.</div>
-  <div class="two" style="margin-top:18px">
-   <div class="panel">
-    <h3>Admin sign-in preview</h3>
-    <label for="adminEmail">Admin email</label><input id="adminEmail" type="email" placeholder="Your admin email">
-    <label for="adminPassword">Password</label><input id="adminPassword" type="password" placeholder="Admin password">
-    <button class="btn secondary" id="adminLoginPreview" type="button">Preview sign-in</button>
-    <p class="muted" style="font-size:.82rem">Demo interface only. No password is stored or checked. Real admin access must use secure server-side authentication; never put admin passwords in this HTML file.</p>
-    <div id="adminLoginMessage" class="success hidden" role="status" style="margin-top:10px"></div>
-   </div>
-   <div class="panel">
-    <h3>Production features to connect</h3>
-    <ul class="muted">
-     <li>Private admin authentication and role-based access.</li>
-     <li>Database-backed customer orders and order status.</li>
-     <li>Payment-provider confirmation for full payment.</li>
-     <li>Private final-file storage and expiring download links.</li>
-     <li>Automatic email with the secure download link.</li>
-    </ul>
-    <div class="note">M-Pesa checkout, payment verification, account creation, email sending and secure file delivery are not active in this HTML prototype. They need a backend and payment/email provider configuration.</div>
-   </div>
+ <div class="section-head"><div><div class="eyebrow">Studio workspace</div><h2>Admin dashboard</h2><div class="muted">Sign in with the studio administrator account to view and manage customer orders.</div></div></div>
+ <div class="two" style="margin-top:18px">
+  <div class="panel" id="adminSignInPanel">
+   <h3>Administrator sign-in</h3>
+   <label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" placeholder="Administrator email">
+   <label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Your account password">
+   <button class="btn" id="adminLogin" type="button">Sign in securely</button>
+   <div id="adminLoginMessage" class="success hidden" role="status" style="margin-top:10px"></div>
   </div>
-
- <div class="panel">
-  <div class="admin-tools"><button class="btn small" id="showOrders">View demo orders</button><button class="btn secondary small" id="showUpload">Test final-file upload</button></div>
-  <div id="adminOrders"><p class="muted">Demo orders submitted in this browser will appear here. Real orders need a secure database.</p><div id="ordersList" class="order-list"></div></div>
-  <div id="uploadArea" class="hidden">
-   <h3>Test final poster upload</h3>
-   <label for="demoOrder">Select a demo order</label><select id="demoOrder"></select>
-   <label for="finalFile">Choose final poster file</label><input id="finalFile" type="file" accept="image/*,.pdf">
-   <p class="muted" style="font-size:.82rem">This only demonstrates selecting a file in this browser. It does not securely store or deliver it.</p>
-   <button class="btn" id="attachFile" type="button">Attach to demo order</button><div id="uploadMessage" class="success hidden" style="margin-top:12px"></div>
+  <div class="panel">
+   <h3>Studio controls</h3>
+   <p class="muted">The dashboard reads customer orders from Supabase. Order status can be updated by the authorized administrator. Payment status is controlled only by verified payment processing.</p>
+   <p class="muted">Final poster uploads, automatic email delivery and customer self-service downloads are not enabled yet.</p>
   </div>
+ </div>
+ <div class="panel hidden" id="adminDashboard" style="margin-top:18px">
+  <div class="order-top"><h3>Customer orders</h3><button class="btn secondary small" id="adminRefresh" type="button">Refresh orders</button><button class="btn secondary small" id="adminLogout" type="button">Sign out</button></div>
+  <div id="adminOrdersMessage" class="muted">Loading orders…</div>
+  <div id="ordersList" class="order-list"></div>
  </div>
 </section>
 </div>
@@ -248,14 +223,67 @@ $("orderForm").addEventListener("submit",async e=>{
  }
 });
 
-// The customer tracker and admin area remain previews until secure server-side
-// lookup, authentication and payment workflows are added.
-$("trackButton").onclick=()=>{
- const result=$("trackResult"); result.textContent="Online order tracking is not enabled yet. Keep your order reference and contact the studio for an update."; result.classList.remove("hidden");
+// Secure administrator dashboard. Database RLS independently restricts
+// order access and updates to the authorized administrator account.
+const ADMIN_USER_ID="0fd0d024-5f19-4592-bc2f-56ea537a0879";
+function adminMessage(message,isError=false){
+ const el=$("adminOrdersMessage"); if(!el)return;
+ el.textContent=message; el.style.color=isError?"#ffb4a9":"";
+}
+async function loadAdminOrders(){
+ if(!db){adminMessage("Database connection unavailable.",true);return;}
+ adminMessage("Loading customer orders…");
+ $("ordersList").replaceChildren();
+ const {data,error}=await db.from("orders")
+  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,created_at")
+  .order("created_at",{ascending:false}).limit(100);
+ if(error){adminMessage("Could not load orders. Check administrator access and database policies.",true);return;}
+ if(!data?.length){adminMessage("No customer orders have been submitted yet.");return;}
+ adminMessage(data.length+" recent order(s) loaded.");
+ data.forEach(order=>{
+  const card=document.createElement("article");card.className="order";
+  const title=document.createElement("h3");title.textContent=order.customer_name+" · "+order.order_code;
+  const details=document.createElement("p");details.className="muted";
+  details.textContent=[order.design_type,order.contact,order.customer_email,"KES "+(order.amount_kes??"not set"),"Payment: "+order.payment_status,"Placed: "+new Date(order.created_at).toLocaleString()].filter(Boolean).join(" · ");
+  const instructions=document.createElement("p");instructions.textContent=order.instructions||"No extra instructions.";
+  const statusLabel=document.createElement("label");statusLabel.textContent="Design progress";
+  const status=document.createElement("select");
+  ["pending","in_progress","completed"].forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=value.replace("_"," ");status.append(o);});
+  status.value=order.status;
+  const save=document.createElement("button");save.className="btn small";save.type="button";save.textContent="Save status";
+  const result=document.createElement("span");result.className="muted";result.style.marginLeft="10px";
+  save.onclick=async()=>{
+   save.disabled=true;
+   const {error}=await db.from("orders").update({status:status.value}).eq("id",order.id);
+   result.textContent=error?"Could not save.":"Status saved.";
+   save.disabled=false;
+  };
+  card.append(title,details,instructions,statusLabel,status,save,result);
+  if(order.mpesa_receipt_number){const receipt=document.createElement("p");receipt.className="muted";receipt.textContent="M-Pesa receipt: "+order.mpesa_receipt_number;card.append(receipt);}
+  $("ordersList").append(card);
+ });
+}
+async function showAdminSession(){
+ const {data:{user}}=await db.auth.getUser();
+ const allowed=!!user&&user.id===ADMIN_USER_ID;
+ $("adminSignInPanel").classList.toggle("hidden",allowed);
+ $("adminDashboard").classList.toggle("hidden",!allowed);
+ if(allowed) await loadAdminOrders();
+}
+$("adminLogin").onclick=async()=>{
+ const button=$("adminLogin"),message=$("adminLoginMessage");
+ message.classList.remove("hidden");message.textContent="Signing in…";button.disabled=true;
+ const {data,error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});
+ button.disabled=false;
+ if(error){message.textContent="Sign-in failed. Check your email and password.";return;}
+ if(data.user?.id!==ADMIN_USER_ID){await db.auth.signOut();message.textContent="This account is not authorized for the studio dashboard.";return;}
+ $("adminPassword").value="";message.textContent="Signed in successfully.";
+ await showAdminSession();
 };
-$("adminLoginPreview").onclick=()=>{
- const m=$("adminLoginMessage"); m.textContent="Admin sign-in is not enabled on this public page. Do not enter a real password here."; m.classList.remove("hidden");
-};
+$("adminRefresh").onclick=loadAdminOrders;
+$("adminLogout").onclick=async()=>{await db.auth.signOut();$("adminDashboard").classList.add("hidden");$("adminSignInPanel").classList.remove("hidden");};
+if(db){db.auth.onAuthStateChange((_event)=>{showAdminSession();});}
+
 </script>
 
 <style>
