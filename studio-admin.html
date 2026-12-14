@@ -42,7 +42,7 @@ async function loadAdminOrders(){
  adminMessage("Loading customer orders…");
  $("ordersList").replaceChildren();
  const {data,error}=await db.from("orders")
-  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,created_at")
+  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,final_poster_path,created_at")
   .order("created_at",{ascending:false}).limit(100);
  if(error){adminMessage("Could not load orders. Check administrator access and database policies.",true);return;}
  if(!data?.length){adminMessage("No customer orders have been submitted yet.");return;}
@@ -66,6 +66,35 @@ async function loadAdminOrders(){
    save.disabled=false;
   };
   card.append(title,details,instructions,statusLabel,status,save,result);
+  if(order.payment_status==="paid"){
+   const delivery=document.createElement("div");
+   delivery.style.marginTop="14px";
+   const uploadLabel=document.createElement("label");uploadLabel.textContent="Upload final poster (private delivery)";
+   const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept="image/jpeg,image/png,image/webp,application/pdf";
+   const upload=document.createElement("button");upload.className="btn small";upload.type="button";upload.textContent=order.final_poster_path?"Upload replacement poster":"Upload final poster";
+   const uploadStatus=document.createElement("p");uploadStatus.className="muted";
+   uploadStatus.textContent=order.final_poster_path?"A final poster is attached to this order.":"No final poster uploaded yet.";
+   upload.onclick=async()=>{
+    const file=fileInput.files?.[0];
+    if(!file){uploadStatus.textContent="Choose a JPG, PNG, WEBP or PDF file first.";return;}
+    if(file.size>10*1024*1024){uploadStatus.textContent="File is too large. Maximum size is 10 MB.";return;}
+    if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)){uploadStatus.textContent="Unsupported file type.";return;}
+    upload.disabled=true;uploadStatus.textContent="Uploading securely…";
+    try{
+     const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+     const path=order.id+"/"+crypto.randomUUID()+"-"+safeName;
+     const {error:uploadError}=await db.storage.from("final-posters").upload(path,file,{contentType:file.type,upsert:false});
+     if(uploadError)throw uploadError;
+     const {error:updateError}=await db.from("orders").update({final_poster_path:path}).eq("id",order.id).eq("payment_status","paid");
+     if(updateError)throw updateError;
+     uploadStatus.textContent="Final poster uploaded to private storage. Customer can now download it from Order support.";
+    }catch(err){console.error("Final poster upload failed",err);uploadStatus.textContent="Upload failed. Check storage access and try again.";}
+    finally{upload.disabled=false;}
+   };
+   delivery.append(uploadLabel,fileInput,upload,uploadStatus);card.append(delivery);
+  }else{
+   const pending=document.createElement("p");pending.className="muted";pending.textContent="Final poster upload becomes available after payment is verified.";card.append(pending);
+  }
   if(order.mpesa_receipt_number){const receipt=document.createElement("p");receipt.className="muted";receipt.textContent="M-Pesa receipt: "+order.mpesa_receipt_number;card.append(receipt);}
   $("ordersList").append(card);
  });
