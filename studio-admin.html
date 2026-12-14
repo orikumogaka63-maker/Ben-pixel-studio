@@ -70,12 +70,13 @@ async function loadAdminOrders(){
   $("ordersList").append(card);
  });
 }
-async function showAdminSession(){
- const {data:{user}}=await db.auth.getUser();
+function renderAdminSession(user){
  const allowed=!!user&&user.id===ADMIN_USER_ID;
+ const dashboard=$("adminDashboard");
+ const wasVisible=!dashboard.classList.contains("hidden");
  $("adminSignInPanel").classList.toggle("hidden",allowed);
- $("adminDashboard").classList.toggle("hidden",!allowed);
- if(allowed) await loadAdminOrders();
+ dashboard.classList.toggle("hidden",!allowed);
+ if(allowed&&!wasVisible) setTimeout(()=>{void loadAdminOrders();},0);
 }
 $("adminLogin").onclick=async()=>{
  const button=$("adminLogin"),message=$("adminLoginMessage");
@@ -85,9 +86,15 @@ $("adminLogin").onclick=async()=>{
  if(error){message.textContent="Sign-in failed. Check your email and password.";return;}
  if(data.user?.id!==ADMIN_USER_ID){await db.auth.signOut();message.textContent="This account is not authorized for the studio dashboard.";return;}
  $("adminPassword").value="";message.textContent="Signed in successfully.";
- await showAdminSession();
+ // The auth-state listener receives the verified session and opens the dashboard.
 };
 $("adminRefresh").onclick=loadAdminOrders;
 $("adminLogout").onclick=async()=>{await db.auth.signOut();$("adminDashboard").classList.add("hidden");$("adminSignInPanel").classList.remove("hidden");};
-if(db){db.auth.onAuthStateChange((_event)=>{showAdminSession();});}
+if(db){
+ db.auth.onAuthStateChange((_event,session)=>{
+  // Use the session supplied by Supabase; do not call another auth method
+  // from inside this callback.
+  renderAdminSession(session?.user??null);
+ });
+}
 </script></body></html>
