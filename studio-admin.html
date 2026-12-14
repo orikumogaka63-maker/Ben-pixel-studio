@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Studio Admin | BEN PIXEL STUDIO</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101f32;--ink:#f4f8ff;--muted:#a9b9ce;--blue:#42a5ff;--cyan:#6ee7f9;--line:#29415d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}.wrap{width:min(900px,92%);margin:36px auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}h1,h2,h3{margin-top:0}.muted{color:var(--muted)}label{display:block;font-weight:700;margin:12px 0 6px}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#081625;color:var(--ink);font:inherit}.btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--blue),var(--cyan));color:#04111f;font-weight:800;cursor:pointer}.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}.small{padding:8px 11px;font-size:.88rem}.hidden{display:none!important}.success{color:#b8f5d7}.order-list{display:grid;gap:12px}.order{background:#0a1929;border:1px solid var(--line);border-radius:12px;padding:14px}.order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body><main class="wrap">
+<h1>BEN PIXEL STUDIO — Admin</h1>
+<p class="muted">Private studio workspace. Sign in with the authorised administrator account.</p>
+<div class="panel" id="adminSignInPanel">
+<h2>Administrator sign-in</h2>
+<label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" placeholder="Administrator email">
+<label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Your account password">
+<button class="btn" id="adminLogin" type="button">Sign in securely</button>
+<div id="adminLoginMessage" class="success hidden" role="status" style="margin-top:10px"></div>
+</div>
+<div class="panel hidden" id="adminDashboard">
+<div class="order-top"><h2>Customer orders</h2><div><button class="btn secondary small" id="adminRefresh" type="button">Refresh</button> <button class="btn secondary small" id="adminLogout" type="button">Sign out</button></div></div>
+<div id="adminOrdersMessage" class="muted">Loading orders…</div><div id="ordersList" class="order-list"></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $=id=>document.getElementById(id);
+const SUPABASE_URL="https://gzxcwvaxolswxgtqwdsd.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_I74iIkYWyhAtV94Vr9Aomg_iSMmA4jF";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+// Secure administrator dashboard. Database RLS independently restricts
+// order access and updates to the authorized administrator account.
+const ADMIN_USER_ID="0fd0d024-5f19-4592-bc2f-56ea537a0879";
+function adminMessage(message,isError=false){
+ const el=$("adminOrdersMessage"); if(!el)return;
+ el.textContent=message; el.style.color=isError?"#ffb4a9":"";
+}
+async function loadAdminOrders(){
+ if(!db){adminMessage("Database connection unavailable.",true);return;}
+ adminMessage("Loading customer orders…");
+ $("ordersList").replaceChildren();
+ const {data,error}=await db.from("orders")
+  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,created_at")
+  .order("created_at",{ascending:false}).limit(100);
+ if(error){adminMessage("Could not load orders. Check administrator access and database policies.",true);return;}
+ if(!data?.length){adminMessage("No customer orders have been submitted yet.");return;}
+ adminMessage(data.length+" recent order(s) loaded.");
+ data.forEach(order=>{
+  const card=document.createElement("article");card.className="order";
+  const title=document.createElement("h3");title.textContent=order.customer_name+" · "+order.order_code;
+  const details=document.createElement("p");details.className="muted";
+  details.textContent=[order.design_type,order.contact,order.customer_email,"KES "+(order.amount_kes??"not set"),"Payment: "+order.payment_status,"Placed: "+new Date(order.created_at).toLocaleString()].filter(Boolean).join(" · ");
+  const instructions=document.createElement("p");instructions.textContent=order.instructions||"No extra instructions.";
+  const statusLabel=document.createElement("label");statusLabel.textContent="Design progress";
+  const status=document.createElement("select");
+  ["pending","in_progress","completed"].forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=value.replace("_"," ");status.append(o);});
+  status.value=order.status;
+  const save=document.createElement("button");save.className="btn small";save.type="button";save.textContent="Save status";
+  const result=document.createElement("span");result.className="muted";result.style.marginLeft="10px";
+  save.onclick=async()=>{
+   save.disabled=true;
+   const {error}=await db.from("orders").update({status:status.value}).eq("id",order.id);
+   result.textContent=error?"Could not save.":"Status saved.";
+   save.disabled=false;
+  };
+  card.append(title,details,instructions,statusLabel,status,save,result);
+  if(order.mpesa_receipt_number){const receipt=document.createElement("p");receipt.className="muted";receipt.textContent="M-Pesa receipt: "+order.mpesa_receipt_number;card.append(receipt);}
+  $("ordersList").append(card);
+ });
+}
+async function showAdminSession(){
+ const {data:{user}}=await db.auth.getUser();
+ const allowed=!!user&&user.id===ADMIN_USER_ID;
+ $("adminSignInPanel").classList.toggle("hidden",allowed);
+ $("adminDashboard").classList.toggle("hidden",!allowed);
+ if(allowed) await loadAdminOrders();
+}
+$("adminLogin").onclick=async()=>{
+ const button=$("adminLogin"),message=$("adminLoginMessage");
+ message.classList.remove("hidden");message.textContent="Signing in…";button.disabled=true;
+ const {data,error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});
+ button.disabled=false;
+ if(error){message.textContent="Sign-in failed. Check your email and password.";return;}
+ if(data.user?.id!==ADMIN_USER_ID){await db.auth.signOut();message.textContent="This account is not authorized for the studio dashboard.";return;}
+ $("adminPassword").value="";message.textContent="Signed in successfully.";
+ await showAdminSession();
+};
+$("adminRefresh").onclick=loadAdminOrders;
+$("adminLogout").onclick=async()=>{await db.auth.signOut();$("adminDashboard").classList.add("hidden");$("adminSignInPanel").classList.remove("hidden");};
+if(db){db.auth.onAuthStateChange((_event)=>{showAdminSession();});}
+</script></body></html>
