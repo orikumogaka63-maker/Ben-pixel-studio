@@ -92,10 +92,14 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
 
 
 <section id="customer">
- <div class="section-head"><div><div class="eyebrow">Customer support</div><h2>Need an order update?</h2><div class="muted">Keep your order reference safe and contact the studio for progress updates.</div></div></div>
- <div class="panel">
-  <p>Keep the order reference shown after submitting your request. Include it when contacting the studio about your order.</p>
- </div>
+ <div class="section-head"><div><div class="eyebrow">Customer support</div><h2>Track your order & download</h2><div class="muted">Use the same order reference, email and phone number you entered when ordering.</div></div></div>
+ <form class="panel" id="downloadForm">
+  <label for="downloadCode">Order reference</label><input id="downloadCode" required maxlength="12" placeholder="BPS-12345678">
+  <label for="downloadEmail">Order email</label><input id="downloadEmail" type="email" required maxlength="120" placeholder="you@example.com">
+  <label for="downloadPhone">Phone number used for the order</label><input id="downloadPhone" type="tel" required maxlength="20" placeholder="07XXXXXXXX">
+  <button class="btn" type="submit">Check secure download</button>
+  <p class="muted" id="downloadMessage" role="status">Downloads are available only after payment has been verified and the studio has uploaded your final poster. Secure links expire after 3 minutes.</p>
+ </form>
 </section>
 
 footer"><div class="wrap">© <span id="year"></span> BEN PIXEL STUDIO · Your Vision. Our Creativity. <span style="float:right">Design with purpose.</span></div></footer>
@@ -182,7 +186,7 @@ $("orderForm").addEventListener("submit",async e=>{
    const response=await fetch(SUPABASE_URL+"/functions/v1/mpesa-stk-push",{
     method:"POST",
     headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},
-    body:JSON.stringify({order_code:orderCode,phone})
+    body:JSON.stringify({order_code:orderCode,phone,email})
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok||!result.ok){
@@ -230,6 +234,32 @@ $("orderForm").addEventListener("submit",async e=>{
 </div>
 <script>
 (()=>{const b=document.getElementById('bps-wa-launcher');const p=document.getElementById('bps-wa-panel');if(!b||!p)return;b.addEventListener('click',()=>{const open=p.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});document.addEventListener('click',e=>{if(!p.contains(e.target)&&!b.contains(e.target)){p.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();
+
+$("downloadForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const button=event.target.querySelector('button[type="submit"]');
+ const message=$("downloadMessage");
+ button.disabled=true;button.textContent="Checking…";
+ message.textContent="Verifying your order securely…";
+ try{
+  const response=await fetch(SUPABASE_URL+"/functions/v1/poster-download",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},
+   body:JSON.stringify({
+    order_code:$("downloadCode").value.trim(),
+    email:$("downloadEmail").value.trim(),
+    phone:$("downloadPhone").value.trim()
+   })
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok){message.textContent=result.error||"Could not verify this order. Check your details and try again.";return;}
+  message.textContent="Verified. Opening your secure download link…";
+  window.location.assign(result.download_url);
+ }catch(error){
+  console.error("Secure poster download failed",error);
+  message.textContent="Could not reach the download service. Please try again.";
+ }finally{button.disabled=false;button.textContent="Check secure download";}
+});
 </script>
 
 </body>
