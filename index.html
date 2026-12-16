@@ -98,7 +98,16 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
   <label for="downloadEmail">Order email</label><input id="downloadEmail" type="email" required maxlength="120" placeholder="you@example.com">
   <label for="downloadPhone">Phone number used for the order</label><input id="downloadPhone" type="tel" required maxlength="20" placeholder="07XXXXXXXX">
   <button class="btn" type="submit">Check secure download</button>
-  <p class="muted" id="downloadMessage" role="status">Downloads are available only after payment has been verified and the studio has uploaded your final poster. Secure links expire after 3 minutes.</p>
+  <p class="muted" id="downloadMessage" role="status">Final downloads are available after payment is verified and the studio uploads your poster.</p>
+ </form>
+ <form class="panel" id="payOrderForm" style="margin-top:16px">
+  <h3>Pay after reviewing your preview</h3>
+  <p class="muted">Only use this after the studio has sent you your watermarked preview and confirmed the price. This checkout is currently Safaricom Daraja Sandbox testing, not a live payment.</p>
+  <label for="payOrderCode">Order reference</label><input id="payOrderCode" required maxlength="12" placeholder="BPS-12345678">
+  <label for="payOrderEmail">Order email</label><input id="payOrderEmail" type="email" required maxlength="120" placeholder="you@example.com">
+  <label for="payOrderPhone">M-Pesa phone number</label><input id="payOrderPhone" type="tel" required maxlength="20" placeholder="07XXXXXXXX">
+  <button class="btn" type="submit">Continue to Sandbox payment</button>
+  <p class="muted" id="payOrderMessage" role="status"></p>
  </form>
 </section>
 
@@ -181,23 +190,7 @@ $("orderForm").addEventListener("submit",async e=>{
  try {
   const {error:insertError}=await db.from("orders").insert([row]);
   if(insertError) throw insertError;
-  message.textContent="Your order is saved. Reference: "+orderCode+". Starting Sandbox checkout…";
-  try {
-   const response=await fetch(SUPABASE_URL+"/functions/v1/mpesa-stk-push",{
-    method:"POST",
-    headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},
-    body:JSON.stringify({order_code:orderCode,phone,email})
-   });
-   const result=await response.json().catch(()=>({}));
-   if(!response.ok||!result.ok){
-    message.textContent="Your order is saved (reference "+orderCode+"), but Sandbox checkout could not start. No payment has been confirmed. Contact the studio with your reference.";
-   }else{
-    message.textContent="Order saved: "+orderCode+". "+(result.message||"Check your phone for the Sandbox test prompt.")+" Sandbox test only; no real payment is collected.";
-   }
-  } catch(checkoutError) {
-   console.error("Sandbox checkout request failed:",checkoutError);
-   message.textContent="Your order is saved (reference "+orderCode+"), but the payment service could not be reached. No payment has been confirmed. Contact the studio with your reference.";
-  }
+  message.textContent="Your request is saved: "+orderCode+". The studio will prepare a watermarked preview first. You will review it before payment is requested.";
   e.target.reset();
  } catch(err) {
   console.error("Order submission failed:",err);
@@ -234,6 +227,31 @@ $("orderForm").addEventListener("submit",async e=>{
 </div>
 <script>
 (()=>{const b=document.getElementById('bps-wa-launcher');const p=document.getElementById('bps-wa-panel');if(!b||!p)return;b.addEventListener('click',()=>{const open=p.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});document.addEventListener('click',e=>{if(!p.contains(e.target)&&!b.contains(e.target)){p.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();
+
+$("payOrderForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const button=event.target.querySelector('button[type="submit"]');
+ const message=$("payOrderMessage");
+ button.disabled=true;button.textContent="Starting Sandbox checkout…";
+ message.textContent="Checking your order and starting the test payment…";
+ try{
+  const response=await fetch(SUPABASE_URL+"/functions/v1/mpesa-stk-push",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},
+   body:JSON.stringify({
+    order_code:$("payOrderCode").value.trim(),
+    email:$("payOrderEmail").value.trim(),
+    phone:$("payOrderPhone").value.trim()
+   })
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok){message.textContent=result.error||"Sandbox payment could not start. No payment has been confirmed.";return;}
+  message.textContent=result.message||"Sandbox test prompt sent. This is not a live payment.";
+ }catch(error){
+  console.error("Post-preview payment request failed",error);
+  message.textContent="Could not reach the Sandbox payment service. No payment is confirmed.";
+ }finally{button.disabled=false;button.textContent="Continue to Sandbox payment";}
+});
 
 $("downloadForm").addEventListener("submit",async event=>{
  event.preventDefault();
