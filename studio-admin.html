@@ -150,13 +150,24 @@ function renderAdminSession(user){
 }
 $("adminLogin").onclick=async()=>{
  const button=$("adminLogin"),message=$("adminLoginMessage");
+ if(!db){message.classList.remove("hidden");message.textContent="Database connection unavailable. Refresh and try again.";return;}
  message.classList.remove("hidden");message.textContent="Signing in…";button.disabled=true;
- const {data,error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});
- button.disabled=false;
- if(error){message.textContent="Sign-in failed. Check your email and password.";return;}
- if(data.user?.id!==ADMIN_USER_ID){await db.auth.signOut();message.textContent="This account is not authorized for the studio dashboard.";return;}
- $("adminPassword").value="";message.textContent="Signed in successfully.";
- // The auth-state listener receives the verified session and opens the dashboard.
+ try{
+  const {data,error}=await db.auth.signInWithPassword({email:$("adminEmail").value.trim(),password:$("adminPassword").value});
+  if(error){message.textContent="Sign-in failed. Check your email and password.";return;}
+  if(data.user?.id!==ADMIN_USER_ID){
+   await db.auth.signOut();
+   message.textContent="This account is not authorized for the studio dashboard.";
+   return;
+  }
+  $("adminPassword").value="";message.textContent="Signed in successfully.";
+  // The auth-state listener receives the verified session and opens the dashboard.
+ }catch(err){
+  console.error("Administrator sign-in failed",err);
+  message.textContent="Could not reach the sign-in service. Check your connection and try again.";
+ }finally{
+  button.disabled=false;
+ }
 };
 $("adminRefresh").onclick=loadAdminOrders;
 $("adminLogout").onclick=async()=>{await db.auth.signOut();$("adminDashboard").classList.add("hidden");$("adminSignInPanel").classList.remove("hidden");};
