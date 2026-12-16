@@ -42,7 +42,7 @@ async function loadAdminOrders(){
  adminMessage("Loading customer orders…");
  $("ordersList").replaceChildren();
  const {data,error}=await db.from("orders")
-  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,final_poster_path,created_at")
+  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,preview_poster_path,preview_sent_at,final_poster_path,final_ready_at,created_at")
   .order("created_at",{ascending:false}).limit(100);
  if(error){adminMessage("Could not load orders. Check administrator access and database policies.",true);return;}
  if(!data?.length){adminMessage("No customer orders have been submitted yet.");return;}
@@ -66,6 +66,41 @@ async function loadAdminOrders(){
    save.disabled=false;
   };
   card.append(title,details,instructions,statusLabel,status,save,result);
+  // Watermarked preview can be uploaded before payment.
+  const previewBox=document.createElement("div");previewBox.style.marginTop="14px";
+  const previewTitle=document.createElement("h4");previewTitle.textContent="Watermarked preview (before payment)";
+  const previewInput=document.createElement("input");previewInput.type="file";previewInput.accept="image/jpeg,image/png,image/webp,application/pdf";
+  const previewButton=document.createElement("button");previewButton.className="btn small";previewButton.type="button";previewButton.textContent=order.preview_poster_path?"Replace preview":"Upload watermarked preview";
+  const previewNote=document.createElement("p");previewNote.className="muted";previewNote.textContent=order.preview_poster_path?"A preview is saved. Send the preview notification to the customer.":"Upload only a watermarked preview here.";
+  const previewLinks=document.createElement("div");previewLinks.style.display="flex";previewLinks.style.gap="10px";previewLinks.style.flexWrap="wrap";
+  const makeNoticeLink=(label,url)=>{const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.className="btn small";link.textContent=label;return link;};
+  const customerPhone=String(order.contact||"").replace(/\\D/g,"").replace(/^0/,"254");
+  const previewButtonLink=async()=>{
+   if(!order.preview_poster_path){previewNote.textContent="Upload the watermarked preview first.";return;}
+   const {data:signedData,error:signedError}=await db.storage.from("final-posters").createSignedUrl(order.preview_poster_path,604800);
+   if(signedError||!signedData?.signedUrl){previewNote.textContent="Could not create the private preview link.";return;}
+   const amount=order.amount_kes||({Birthday:100,Church:100,Graduation:100,Event:100,"Business advertisement":150,"Music promotion":100,"Product promotion":100,Wedding:150,School:100,Campaign:100,Sports:100,"Social media":100}[order.design_type]||"to be confirmed");
+   const body="Hello "+order.customer_name+", your BEN PIXEL STUDIO watermarked preview is ready. Please review it here: "+signedData.signedUrl+" Order: "+order.order_code+". Price: KES "+amount+". After reviewing, return to the website's Order Support section and use Pay after reviewing your preview. This is currently Sandbox testing only.";
+   previewLinks.replaceChildren(makeNoticeLink("Send WhatsApp preview","https://wa.me/"+customerPhone+"?text="+encodeURIComponent(body)),makeNoticeLink("Send email preview","mailto:"+encodeURIComponent(order.customer_email||"")+"?subject="+encodeURIComponent("Your BEN PIXEL STUDIO preview · "+order.order_code)+"&body="+encodeURIComponent(body)));
+   previewNote.textContent="Choose both notification buttons to send the watermarked preview by WhatsApp and email. These open message drafts; you must tap Send in each app.";
+  };
+  previewButton.onclick=async()=>{
+   const file=previewInput.files?.[0];
+   if(!file){if(order.preview_poster_path){await previewButtonLink();return;}previewNote.textContent="Choose a watermarked preview file first.";return;}
+   if(file.size>10*1024*1024||!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)){previewNote.textContent="Choose a JPG, PNG, WEBP or PDF file under 10 MB.";return;}
+   previewButton.disabled=true;previewNote.textContent="Uploading preview privately…";
+   try{
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100);
+    const path="preview/"+order.id+"/"+crypto.randomUUID()+"-"+safeName;
+    const {error:uploadError}=await db.storage.from("final-posters").upload(path,file,{contentType:file.type,upsert:false});
+    if(uploadError)throw uploadError;
+    const {error:updateError}=await db.from("orders").update({preview_poster_path:path,preview_sent_at:new Date().toISOString()}).eq("id",order.id);
+    if(updateError)throw updateError;
+    order.preview_poster_path=path;await previewButtonLink();
+   }catch(err){console.error("Preview upload failed",err);previewNote.textContent="Preview upload failed. Check private storage permissions and try again.";}
+   finally{previewButton.disabled=false;}
+  };
+  previewBox.append(previewTitle,previewInput,previewButton,previewNote,previewLinks);card.append(previewBox);
   if(order.payment_status==="paid"){
    const delivery=document.createElement("div");
    delivery.style.marginTop="14px";
@@ -85,9 +120,15 @@ async function loadAdminOrders(){
      const path=order.id+"/"+crypto.randomUUID()+"-"+safeName;
      const {error:uploadError}=await db.storage.from("final-posters").upload(path,file,{contentType:file.type,upsert:false});
      if(uploadError)throw uploadError;
-     const {error:updateError}=await db.from("orders").update({final_poster_path:path}).eq("id",order.id).eq("payment_status","paid");
+     const {error:updateError}=await db.from("orders").update({final_poster_path:path,final_ready_at:new Date().toISOString()}).eq("id",order.id).eq("payment_status","paid");
      if(updateError)throw updateError;
-     uploadStatus.textContent="Final poster uploaded to private storage. Customer can now download it from Order support.";
+     const {data:finalSigned,error:finalSignError}=await db.storage.from("final-posters").createSignedUrl(path,604800);
+     if(finalSignError||!finalSigned?.signedUrl)throw finalSignError||new Error("Could not create final link");
+     const finalMsg="Hello "+order.customer_name+", your BEN PIXEL STUDIO final poster is ready. Download it securely here: "+finalSigned.signedUrl+" You can also use Order Support on our website with reference "+order.order_code+".";
+     const wa=document.createElement("a");wa.href="https://wa.me/"+customerPhone+"?text="+encodeURIComponent(finalMsg);wa.target="_blank";wa.rel="noopener noreferrer";wa.className="btn small";wa.textContent="Notify by WhatsApp";
+     const em=document.createElement("a");em.href="mailto:"+encodeURIComponent(order.customer_email||"")+"?subject="+encodeURIComponent("Your final poster is ready · "+order.order_code)+"&body="+encodeURIComponent(finalMsg);em.className="btn small";em.textContent="Notify by email";
+     delivery.append(wa,em);
+     uploadStatus.textContent="Final poster uploaded privately. Send both notifications using the buttons. The buttons open message drafts; send each one in its app.";
     }catch(err){console.error("Final poster upload failed",err);uploadStatus.textContent="Upload failed. Check storage access and try again.";}
     finally{upload.disabled=false;}
    };
