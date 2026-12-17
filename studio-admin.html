@@ -42,7 +42,7 @@ async function loadAdminOrders(){
  adminMessage("Loading customer orders…");
  $("ordersList").replaceChildren();
  const {data,error}=await db.from("orders")
-  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,preview_poster_path,preview_sent_at,final_poster_path,final_ready_at,created_at")
+  .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,customer_photo_path,preview_poster_path,preview_sent_at,final_poster_path,final_ready_at,created_at")
   .order("created_at",{ascending:false}).limit(100);
  if(error){adminMessage("Could not load orders. Check administrator access and database policies.",true);return;}
  if(!data?.length){adminMessage("No customer orders have been submitted yet.");return;}
@@ -53,6 +53,20 @@ async function loadAdminOrders(){
   const details=document.createElement("p");details.className="muted";
   details.textContent=[order.design_type,order.contact,order.customer_email,"KES "+(order.amount_kes??"not set"),"Payment: "+order.payment_status,"Placed: "+new Date(order.created_at).toLocaleString()].filter(Boolean).join(" · ");
   const instructions=document.createElement("p");instructions.textContent=order.instructions||"No extra instructions.";
+  const customerPhotoBox=document.createElement("div");customerPhotoBox.style.margin="8px 0 12px";
+  if(order.customer_photo_path){
+   const photoNote=document.createElement("span");photoNote.className="muted";photoNote.textContent="Customer reference photo attached · ";
+   const photoLink=document.createElement("a");photoLink.href="#";photoLink.textContent="Open private photo";photoLink.className="btn small";
+   photoLink.onclick=async event=>{
+    event.preventDefault();photoLink.textContent="Preparing secure link…";
+    const {data,error}=await db.storage.from("customer-uploads").createSignedUrl(order.customer_photo_path,3600);
+    if(error||!data?.signedUrl){photoLink.textContent="Could not open photo";return;}
+    window.open(data.signedUrl,"_blank","noopener,noreferrer");photoLink.textContent="Open private photo";
+   };
+   customerPhotoBox.append(photoNote,photoLink);
+  }else{
+   const noPhoto=document.createElement("span");noPhoto.className="muted";noPhoto.textContent="No reference photo attached.";customerPhotoBox.append(noPhoto);
+  }
   const statusLabel=document.createElement("label");statusLabel.textContent="Design progress";
   const status=document.createElement("select");
   ["pending","in_progress","completed"].forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=value.replace("_"," ");status.append(o);});
@@ -65,7 +79,7 @@ async function loadAdminOrders(){
    result.textContent=error?"Could not save.":"Status saved.";
    save.disabled=false;
   };
-  card.append(title,details,instructions,statusLabel,status,save,result);
+  card.append(title,details,instructions,customerPhotoBox,statusLabel,status,save,result);
   // Watermarked preview can be uploaded before payment.
   const previewBox=document.createElement("div");previewBox.style.marginTop="14px";
   const previewTitle=document.createElement("h4");previewTitle.textContent="Watermarked preview (before payment)";
