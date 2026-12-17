@@ -80,7 +80,9 @@ section{padding:42px 0}.section-head{display:flex;justify-content:space-between;
    <div class="note" id="priceEstimate" style="margin-top:12px">Choose a poster type to see its price. Prices are estimates in Kenyan shillings.</div>
    <label for="size">Preferred format</label><select id="size"><option>Social media post</option><option>Instagram story / status</option><option>A4 poster</option><option>Other / please advise</option></select>
    <label for="details">What should appear on the poster?</label><textarea id="details" required maxlength="1500" placeholder="Add the exact wording, date, venue, colours and style you want..."></textarea>
-   <p class="muted" style="font-size:.88rem">Have a reference image? Send it to the studio using the WhatsApp button after submitting your request.</p>
+   <label for="customerPhoto">Upload a reference photo (optional)</label><input id="customerPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+   <p class="muted" style="font-size:.88rem">Choose one JPG, PNG or WEBP image, up to 5 MB. Your reference photo is stored privately and only the studio administrator can view it.</p>
+   <div id="photoPreview" class="muted" style="font-size:.85rem;margin-top:6px" aria-live="polite"></div>
    
    <button class="btn" type="submit">Submit poster request</button>
    <div id="formMessage" class="success hidden" role="status" style="margin-top:12px"></div>
@@ -152,6 +154,14 @@ function updatePriceEstimate(){
  box.textContent=category&&posterPrices[category]!==undefined?"Estimated design price: KES "+posterPrices[category]+". Confirm the final details with the studio before payment.":"Choose a poster type to see its price. Prices are estimates in Kenyan shillings.";
 }
 $("category").addEventListener("change",updatePriceEstimate);
+$("customerPhoto").addEventListener("change",()=>{
+ const file=$("customerPhoto").files?.[0]; const preview=$("photoPreview");
+ if(!file){preview.textContent="";return;}
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){
+  $("customerPhoto").value="";preview.textContent="Choose a JPG, PNG or WEBP image up to 5 MB.";return;
+ }
+ preview.textContent="Selected: "+file.name;
+});
 
 // Load any sample records later added to the poster_samples table.
 async function loadDatabaseSamples(){
@@ -192,15 +202,28 @@ $("orderForm").addEventListener("submit",async e=>{
   status:"pending",
   payment_status:"pending"
  };
- const button=e.target.querySelector('button[type="submit"]'); button.disabled=true; button.textContent="Submitting…";
+ const button=e.target.querySelector('button[type="submit"]'); const photoInput=$("customerPhoto"); const photo=photoInput?.files?.[0]||null; let uploadedPhotoPath=null;
+ button.disabled=true; button.textContent="Submitting…";
  try {
+  if(photo){
+   const allowedTypes=["image/jpeg","image/png","image/webp"];
+   if(!allowedTypes.includes(photo.type)) throw new Error("Choose a JPG, PNG or WEBP image.");
+   if(photo.size>5*1024*1024) throw new Error("Your photo must be 5 MB or smaller.");
+   const extension=photo.type==="image/jpeg"?"jpg":photo.type==="image/png"?"png":"webp";
+   uploadedPhotoPath=orderCode+"/"+crypto.randomUUID()+"."+extension;
+   const {error:uploadError}=await db.storage.from("customer-uploads").upload(uploadedPhotoPath,photo,{contentType:photo.type,upsert:false});
+   if(uploadError) throw uploadError;
+   row.customer_photo_path=uploadedPhotoPath;
+  }
   const {error:insertError}=await db.from("orders").insert([row]);
   if(insertError) throw insertError;
-  message.textContent="Your request is saved: "+orderCode+". The studio will prepare a watermarked preview first. You will review it before payment is requested.";
+  message.textContent="Your request is saved: "+orderCode+". "+(uploadedPhotoPath?"Your reference photo was attached. ":"")+"The studio will prepare a watermarked preview first. You will review it before payment is requested.";
   e.target.reset();
+  $("photoPreview").textContent="";
  } catch(err) {
+  if(uploadedPhotoPath) await db.storage.from("customer-uploads").remove([uploadedPhotoPath]);
   console.error("Order submission failed:",err);
-  message.textContent="Your request could not be saved. Please check your details and try again.";
+  message.textContent=err.message==="Choose a JPG, PNG or WEBP image."||err.message==="Your photo must be 5 MB or smaller."?err.message:"Your request could not be saved. Please check your details and try again.";
  } finally {
   button.disabled=false; button.textContent="Submit poster request";
  }
