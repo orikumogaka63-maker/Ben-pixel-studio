@@ -62,7 +62,7 @@
  async function loadOrders(){
   const list=$("ordersList");list.replaceChildren();message("ordersMessage","Loading customer orders…");
   try{
-   const {data,error}=await client.from("orders").select("id,customer_name,customer_email,contact,design_type,instructions,preferred_format,order_code,status,payment_status,amount_kes,created_at,customer_photo_path,final_poster_path").order("created_at",{ascending:false});
+   const {data,error}=await client.from("orders").select("id,customer_name,customer_email,contact,design_type,instructions,preferred_format,order_code,status,payment_status,amount_kes,created_at,customer_photo_path,preview_poster_path,preview_sent_at,final_poster_path").order("created_at",{ascending:false});
    if(error)throw error;
    if(!data||!data.length){message("ordersMessage","No customer orders have been submitted yet.");return;}
    message("ordersMessage",data.length+" order(s) found.");
@@ -80,11 +80,32 @@
      photoButton.addEventListener("click",async()=>{photoButton.disabled=true;try{const {data,error}=await client.storage.from("customer-uploads").createSignedUrl(order.customer_photo_path,300);if(error)throw error;window.open(data.signedUrl,"_blank","noopener");}catch(err){alert("Could not open the private customer photo: "+err.message);}finally{photoButton.disabled=false;}});
      card.append(photoButton);
     }
-    if(order.final_poster_path){const done=document.createElement("p");done.className="msg";done.textContent="Final poster already uploaded.";card.append(done);}
+    const previewTitle=document.createElement("h3");previewTitle.textContent="Watermarked customer preview";card.append(previewTitle);
+    if(order.preview_poster_path){
+     const previewUrl=client.storage.from("poster-samples").getPublicUrl(order.preview_poster_path).data.publicUrl;
+     const previewLink=document.createElement("a");previewLink.href=previewUrl;previewLink.target="_blank";previewLink.rel="noopener";previewLink.className="btn";previewLink.textContent="View uploaded watermarked preview";card.append(previewLink);
+     const sent=document.createElement("p");sent.className="small muted";sent.textContent="Preview uploaded: "+(order.preview_sent_at?new Date(order.preview_sent_at).toLocaleString():"date not recorded");card.append(sent);
+    }
+    const previewLabel=document.createElement("label");previewLabel.textContent=order.preview_poster_path?"Replace watermarked preview":"Upload watermarked preview";
+    const previewFile=document.createElement("input");previewFile.type="file";previewFile.accept=".jpg,.jpeg,.png,.webp,.pdf";previewLabel.append(previewFile);card.append(previewLabel);
+    const previewUpload=document.createElement("button");previewUpload.type="button";previewUpload.textContent=order.preview_poster_path?"Replace preview":"Upload watermarked preview";
+    previewUpload.addEventListener("click",async()=>{
+     const f=previewFile.files&&previewFile.files[0];if(!f){alert("Choose the watermarked preview first.");return;}if(f.size>15*1024*1024){alert("The file must be 15 MB or smaller.");return;}
+     previewUpload.disabled=true;previewUpload.textContent="Uploading preview…";
+     const ext=(f.name.split(".").pop()||"file").toLowerCase().replace(/[^a-z0-9]/g,"");const path="order-previews/"+order.order_code+"/"+crypto.randomUUID()+"."+ext;
+     try{
+      const {error:upErr}=await client.storage.from("poster-samples").upload(path,f,{contentType:f.type||"application/octet-stream",upsert:false});if(upErr)throw upErr;
+      const {error:dbErr}=await client.from("orders").update({preview_poster_path:path,preview_sent_at:new Date().toISOString()}).eq("id",order.id);if(dbErr){await client.storage.from("poster-samples").remove([path]);throw dbErr;}
+      message("ordersMessage","Watermarked preview saved for "+order.order_code+".");await loadOrders();
+     }catch(err){alert("Preview upload failed: "+err.message);previewUpload.disabled=false;previewUpload.textContent="Upload watermarked preview";}
+    });card.append(previewUpload);
+    if(order.final_poster_path){
+     const done=document.createElement("p");done.className="msg";done.textContent="Original final poster uploaded and stored privately.";card.append(done);
+    }
     if(order.payment_status==="paid"&&!order.final_poster_path){
-     const label=document.createElement("label");label.textContent="Upload final poster (available only after payment is marked paid)";
+     const label=document.createElement("label");label.textContent="Upload ORIGINAL unwatermarked poster (locked until payment is marked paid)";
      const file=document.createElement("input");file.type="file";file.accept=".jpg,.jpeg,.png,.webp,.pdf";label.append(file);card.append(label);
-     const upload=document.createElement("button");upload.type="button";upload.textContent="Upload final poster";upload.addEventListener("click",async()=>{
+     const upload=document.createElement("button");upload.type="button";upload.textContent="Upload original poster";upload.addEventListener("click",async()=>{
       const f=file.files&&file.files[0];if(!f){alert("Choose the final poster file first.");return;}if(f.size>15*1024*1024){alert("The file must be 15 MB or smaller.");return;}
       upload.disabled=true;upload.textContent="Uploading…";
       const ext=(f.name.split(".").pop()||"file").toLowerCase().replace(/[^a-z0-9]/g,"");const path=order.order_code+"/"+crypto.randomUUID()+"."+ext;
@@ -94,7 +115,7 @@
        message("ordersMessage","Final poster uploaded for "+order.order_code+".");await loadOrders();
       }catch(err){alert("Upload failed: "+err.message);upload.disabled=false;upload.textContent="Upload final poster";}
      });card.append(upload);
-    }else if(order.payment_status!=="paid"&&!order.final_poster_path){const pending=document.createElement("p");pending.className="msg small";pending.textContent="Final upload is locked until payment is verified as paid.";card.append(pending);}
+    }else if(order.payment_status!=="paid"&&!order.final_poster_path){const pending=document.createElement("p");pending.className="msg small";pending.textContent="The ORIGINAL unwatermarked poster stays locked until payment is verified as paid. Upload the watermarked preview above first.";card.append(pending);}
     list.append(card);
    }
   }catch(error){message("ordersMessage","Could not load orders: "+error.message);}
