@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#071426">
+<title>Studio Admin | BEN PIXEL STUDIO</title>
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#102746;--line:#2b496b;--ink:#f7fbff;--muted:#bdcde0;--cyan:#45dcf2;--blue:#3974f6}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#123c68 0,transparent 36%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}.wrap{width:min(1000px,94%);margin:28px auto}.panel,.order{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}h1{font-size:1.7rem;margin:0 0 5px}h2{font-size:1.15rem;margin:0 0 12px}.muted{color:var(--muted)}label{display:block;margin:12px 0 5px;font-weight:700}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#081625;color:white;font:inherit}button,.btn{border:0;border-radius:10px;padding:11px 15px;background:linear-gradient(120deg,var(--blue),var(--cyan));color:#061426;font-weight:800;cursor:pointer;text-decoration:none;display:inline-block;margin-top:12px}button:disabled{opacity:.55;cursor:wait}.hidden{display:none!important}.msg{padding:11px;border-radius:10px;background:#0b1b2c;color:var(--muted);margin-top:12px}.order-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.tag{display:inline-block;padding:4px 9px;border-radius:99px;background:#203b5a;color:#d8edff;font-size:.8rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.photo{max-width:100%;max-height:240px;border-radius:10px;display:block;margin-top:8px}.order p{overflow-wrap:anywhere}.small{font-size:.88rem}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main class="wrap">
+ <header class="top"><div><h1>BEN PIXEL STUDIO</h1><div class="muted">Private studio administration</div></div><a class="btn" href="./">View website</a></header>
+ <section id="loginPanel" class="panel">
+  <h2>Administrator sign in</h2>
+  <p class="muted">Sign in with the existing BEN PIXEL STUDIO administrator account.</p>
+  <form id="loginForm">
+   <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
+   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+   <button id="loginButton" type="submit">Sign in securely</button>
+  </form>
+  <div id="loginMessage" class="msg" role="status">Only the registered studio administrator can open this dashboard.</div>
+ </section>
+ <section id="dashboard" class="hidden">
+  <div class="panel top"><div><h2>Customer orders</h2><div id="adminIdentity" class="muted small"></div></div><button id="refreshButton" type="button">Refresh orders</button><button id="logoutButton" type="button">Sign out</button></div>
+  <div id="ordersMessage" class="msg" role="status">Loading orders…</div>
+  <div id="ordersList"></div>
+ </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script>
+(() => {
+ const SUPABASE_URL="https://gzxcwvaxolswxgtqwdsd.supabase.co";
+ const SUPABASE_KEY="sb_publishable_I74iIkYWyhAtV94Vr9Aomg_iSMmA4jF";
+ const ADMIN_UID="0fd0d024-5f19-4592-bc2f-56ea537a0879";
+ const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ const $=id=>document.getElementById(id);
+ const loginPanel=$("loginPanel"), dashboard=$("dashboard");
+ function message(id,text){$(id).textContent=text;}
+ function safeText(value){return value==null||value===""?"—":String(value);}
+ function showDashboard(user){loginPanel.classList.add("hidden");dashboard.classList.remove("hidden");$("adminIdentity").textContent="Signed in as "+(user.email||"studio administrator");loadOrders();}
+ async function checkSession(){
+  const {data:{session}}=await client.auth.getSession();
+  if(!session)return;
+  const {data:{user},error}=await client.auth.getUser();
+  if(error||!user||user.id!==ADMIN_UID){await client.auth.signOut();return;}
+  showDashboard(user);
+ }
+ $("loginForm").addEventListener("submit",async event=>{
+  event.preventDefault();const button=$("loginButton");button.disabled=true;button.textContent="Signing in…";message("loginMessage","Checking administrator account…");
+  try{
+   const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+   if(error)throw error;
+   if(!data.user||data.user.id!==ADMIN_UID){await client.auth.signOut();throw new Error("This account is not authorized to access the studio dashboard.");}
+   showDashboard(data.user);
+  }catch(error){message("loginMessage",error.message||"Sign in failed. Check your details and try again.");}
+  finally{button.disabled=false;button.textContent="Sign in securely";}
+ });
+ async function loadOrders(){
+  const list=$("ordersList");list.replaceChildren();message("ordersMessage","Loading customer orders…");
+  try{
+   const {data,error}=await client.from("orders").select("id,customer_name,customer_email,contact,design_type,instructions,preferred_format,order_code,status,payment_status,amount_kes,created_at,customer_photo_path,final_poster_path").order("created_at",{ascending:false});
+   if(error)throw error;
+   if(!data||!data.length){message("ordersMessage","No customer orders have been submitted yet.");return;}
+   message("ordersMessage",data.length+" order(s) found.");
+   for(const order of data){
+    const card=document.createElement("article");card.className="order";
+    const head=document.createElement("div");head.className="order-head";
+    const title=document.createElement("h2");title.textContent=order.order_code||"Order";head.append(title);
+    const status=document.createElement("span");status.className="tag";status.textContent="Status: "+safeText(order.status)+" · Payment: "+safeText(order.payment_status);head.append(status);card.append(head);
+    const details=document.createElement("div");details.className="grid";
+    [["Customer",order.customer_name],["Email",order.customer_email],["Phone",order.contact],["Design",order.design_type],["Format",order.preferred_format],["Price",order.amount_kes==null?"Not set":"KES "+order.amount_kes],["Received",order.created_at?new Date(order.created_at).toLocaleString():"—"]].forEach(([label,value])=>{const p=document.createElement("p");p.className="small";const b=document.createElement("b");b.textContent=label+": ";p.append(b,document.createTextNode(safeText(value)));details.append(p);});
+    card.append(details);
+    const instructions=document.createElement("p");instructions.textContent="Instructions: "+safeText(order.instructions);card.append(instructions);
+    if(order.customer_photo_path){
+     const photoButton=document.createElement("button");photoButton.type="button";photoButton.textContent="View customer reference photo";
+     photoButton.addEventListener("click",async()=>{photoButton.disabled=true;try{const {data,error}=await client.storage.from("customer-uploads").createSignedUrl(order.customer_photo_path,300);if(error)throw error;window.open(data.signedUrl,"_blank","noopener");}catch(err){alert("Could not open the private customer photo: "+err.message);}finally{photoButton.disabled=false;}});
+     card.append(photoButton);
+    }
+    if(order.final_poster_path){const done=document.createElement("p");done.className="msg";done.textContent="Final poster already uploaded.";card.append(done);}
+    if(order.payment_status==="paid"&&!order.final_poster_path){
+     const label=document.createElement("label");label.textContent="Upload final poster (available only after payment is marked paid)";
+     const file=document.createElement("input");file.type="file";file.accept=".jpg,.jpeg,.png,.webp,.pdf";label.append(file);card.append(label);
+     const upload=document.createElement("button");upload.type="button";upload.textContent="Upload final poster";upload.addEventListener("click",async()=>{
+      const f=file.files&&file.files[0];if(!f){alert("Choose the final poster file first.");return;}if(f.size>15*1024*1024){alert("The file must be 15 MB or smaller.");return;}
+      upload.disabled=true;upload.textContent="Uploading…";
+      const ext=(f.name.split(".").pop()||"file").toLowerCase().replace(/[^a-z0-9]/g,"");const path=order.order_code+"/"+crypto.randomUUID()+"."+ext;
+      try{
+       const {error:upErr}=await client.storage.from("final-posters").upload(path,f,{contentType:f.type||"application/octet-stream",upsert:false});if(upErr)throw upErr;
+       const {error:dbErr}=await client.from("orders").update({final_poster_path:path,status:"completed",final_ready_at:new Date().toISOString()}).eq("id",order.id);if(dbErr){await client.storage.from("final-posters").remove([path]);throw dbErr;}
+       message("ordersMessage","Final poster uploaded for "+order.order_code+".");await loadOrders();
+      }catch(err){alert("Upload failed: "+err.message);upload.disabled=false;upload.textContent="Upload final poster";}
+     });card.append(upload);
+    }else if(order.payment_status!=="paid"&&!order.final_poster_path){const pending=document.createElement("p");pending.className="msg small";pending.textContent="Final upload is locked until payment is verified as paid.";card.append(pending);}
+    list.append(card);
+   }
+  }catch(error){message("ordersMessage","Could not load orders: "+error.message);}
+ }
+ $("refreshButton").addEventListener("click",loadOrders);
+ $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();dashboard.classList.add("hidden");loginPanel.classList.remove("hidden");message("loginMessage","You have signed out.");});
+ checkSession();
+})();
+</script>
+</body>
+</html>
