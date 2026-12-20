@@ -243,13 +243,22 @@ function updatePriceEstimate(){
  box.textContent=category&&posterPrices[category]!==undefined?"Estimated design price: KES "+posterPrices[category]+". Confirm the final details with the studio before payment.":"Choose a poster type to see its price. Prices are estimates in Kenyan shillings.";
 }
 $("category").addEventListener("change",updatePriceEstimate);
+function getReferencePhotoType(file){
+ const extension=(file.name.split(".").pop()||"").toLowerCase();
+ const byExtension={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+ const allowed=["image/jpeg","image/png","image/webp"];
+ if(allowed.includes(file.type))return file.type;
+ if(!file.type&&byExtension[extension])return byExtension[extension];
+ return null;
+}
 $("customerPhoto").addEventListener("change",()=>{
- const file=$("customerPhoto").files?.[0]; const preview=$("photoPreview");
+ const input=$("customerPhoto");const file=input.files?.[0];const preview=$("photoPreview");
  if(!file){preview.textContent="";return;}
- if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){
-  $("customerPhoto").value="";preview.textContent="Choose a JPG, PNG or WEBP image up to 5 MB.";return;
+ const mime=getReferencePhotoType(file);
+ if(!mime||file.size>5*1024*1024){
+  input.value="";preview.textContent="Choose a JPG, PNG or WEBP image up to 5 MB.";return;
  }
- preview.textContent="Selected: "+file.name;
+ preview.textContent="Selected: "+file.name+" ("+(file.size/1024/1024).toFixed(2)+" MB).";
 });
 
 // Load any sample records later added to the poster_samples table.
@@ -329,12 +338,12 @@ $("orderForm").addEventListener("submit",async e=>{
  button.disabled=true; button.textContent="Submitting…";
  try {
   if(photo){
-   const allowedTypes=["image/jpeg","image/png","image/webp"];
-   if(!allowedTypes.includes(photo.type)) throw new Error("Choose a JPG, PNG or WEBP image.");
+   const photoType=getReferencePhotoType(photo);
+   if(!photoType) throw new Error("Unsupported image. Choose a JPG, PNG or WEBP photo.");
    if(photo.size>5*1024*1024) throw new Error("Your photo must be 5 MB or smaller.");
-   const extension=photo.type==="image/jpeg"?"jpg":photo.type==="image/png"?"png":"webp";
+   const extension=photoType==="image/jpeg"?"jpg":photoType==="image/png"?"png":"webp";
    uploadedPhotoPath=orderCode+"/"+crypto.randomUUID()+"."+extension;
-   const {error:uploadError}=await db.storage.from("customer-uploads").upload(uploadedPhotoPath,photo,{contentType:photo.type,upsert:false});
+   const {error:uploadError}=await db.storage.from("customer-uploads").upload(uploadedPhotoPath,photo,{contentType:photoType,upsert:false});
    if(uploadError) throw uploadError;
    row.customer_photo_path=uploadedPhotoPath;
   }
@@ -344,9 +353,10 @@ $("orderForm").addEventListener("submit",async e=>{
   e.target.reset();
   $("photoPreview").textContent="";
  } catch(err) {
-  if(uploadedPhotoPath) await db.storage.from("customer-uploads").remove([uploadedPhotoPath]);
+  if(uploadedPhotoPath){try{await db.storage.from("customer-uploads").remove([uploadedPhotoPath]);}catch(cleanupError){console.warn("Temporary photo cleanup failed:",cleanupError);}}
   console.error("Order submission failed:",err);
-  message.textContent=err.message==="Choose a JPG, PNG or WEBP image."||err.message==="Your photo must be 5 MB or smaller."?err.message:"Your request could not be saved. Please check your details and try again.";
+  const detail=err?.message||"Unknown error";
+  message.textContent=detail.includes("row-level security")?"Photo upload was blocked by Storage permissions. Please contact the studio administrator.":detail.includes("Bucket not found")?"The private customer photo storage bucket is unavailable. Please contact the studio administrator.":detail.includes("Payload too large")?"The photo is too large. Choose an image under 5 MB.":detail;
  } finally {
   button.disabled=false; button.textContent="Submit poster request";
  }
