@@ -179,15 +179,11 @@ body{background:radial-gradient(ellipse at 82% 0%,#123c68 0,transparent 34%),rad
   <button class="btn" type="submit">Check secure download</button>
   <p class="muted" id="downloadMessage" role="status">Final downloads are available after payment is verified and the studio uploads your poster.</p>
  </form>
- <form class="panel" id="payOrderForm" style="margin-top:16px">
-  <h3>Pay after reviewing your preview</h3>
-  <p class="muted">Only pay after the studio has sent your watermarked preview and confirmed the exact price. You can use the M-Pesa Buy Goods Till below for a manual payment. The online checkout button is still Sandbox testing and does not collect real payments.</p><div class="note" style="margin:14px 0"><b>M-Pesa Buy Goods Till</b><br><strong style="font-size:1.5rem;letter-spacing:1px;color:#45dcf2">3740248</strong><br>Use this Till only after the studio confirms your amount. Before entering your M-Pesa PIN, check that the recipient name shown by M-Pesa is the expected business name. Keep your transaction message as proof and share the receipt through the studio\u2019s verified contact.</div>
-  <label for="payOrderCode">Order reference</label><input id="payOrderCode" required maxlength="12" placeholder="BPS-12345678">
-  <label for="payOrderEmail">Order email</label><input id="payOrderEmail" type="email" required maxlength="120" placeholder="you@example.com">
-  <label for="payOrderPhone">M-Pesa phone number</label><input id="payOrderPhone" type="tel" required maxlength="20" placeholder="07XXXXXXXX">
-  <button class="btn" type="submit">Continue to Sandbox payment</button>
-  <p class="muted" id="payOrderMessage" role="status"></p>
- </form>
+ <div class="panel" style="margin-top:16px">
+  <h3>Pay by M-Pesa Buy Goods</h3>
+  <p class="muted">After receiving your watermarked preview, confirm the exact price with the studio, then make a manual payment using the active Till number below. Online STK checkout is not offered on this website yet.</p>
+  <div class="note" style="margin:14px 0"><b>M-Pesa Buy Goods Till</b><br><strong style="font-size:1.5rem;letter-spacing:1px;color:#45dcf2">3740248</strong><br>Before entering your M-Pesa PIN, confirm that the recipient name shown by M-Pesa is the expected business name. Keep your transaction message and share the receipt through the studio's verified contact. Your final poster is released only after the payment is verified.</div>
+ </div>
 </section>
  
 <section id="faq">
@@ -196,7 +192,7 @@ body{background:radial-gradient(ellipse at 82% 0%,#123c68 0,transparent 34%),rad
   <details><summary>How do I place an order?</summary><p>Choose a category, complete the request form and include the exact wording and design direction. Keep your order reference for tracking.</p></details>
   <details><summary>Can I send my own photo or logo?</summary><p>Yes. You can attach one JPG, PNG or WEBP reference image up to 5 MB with your order. The upload is private and intended for the studio to use when preparing your design.</p></details>
   <details><summary>Can I see the design before paying?</summary><p>The studio shares a watermarked preview for you to review. The final, unwatermarked file is delivered only after the agreed payment has been verified.</p></details>
-  <details><summary>How can I pay by M-Pesa?</summary><p>After receiving your watermarked preview and the confirmed price, you may pay manually using Buy Goods Till 3740248. Check the recipient name shown by M-Pesa before confirming the payment, and keep your transaction message. The website\u2019s online checkout is still Sandbox testing and is not a live payment service.</p></details><details><summary>Is online M-Pesa checkout live?</summary><p>No. The Daraja checkout is still in Sandbox testing. A Sandbox prompt is not a real payment confirmation.</p></details>
+  <details><summary>How can I pay by M-Pesa?</summary><p>After receiving your watermarked preview and confirming the price, pay manually using the active Buy Goods Till 3740248. Check the recipient name shown by M-Pesa before confirming, and keep your transaction message. Online STK checkout is not available on this website yet.</p></details>
   <details><summary>How do I receive my final design?</summary><p>After payment is verified and the final file is uploaded, use the order tracking and secure download area with the same order details used when ordering.</p></details>
   <details><summary>What if I need a different size or several versions?</summary><p>Choose “Other / please advise” in the format field and explain what you need. The studio will confirm availability, price and delivery details before starting.</p></details>
  </div>
@@ -390,30 +386,7 @@ $("orderForm").addEventListener("submit",async e=>{
 <script>
 (()=>{const b=document.getElementById('bps-wa-launcher');const p=document.getElementById('bps-wa-panel');if(!b||!p)return;b.addEventListener('click',()=>{const open=p.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});document.addEventListener('click',e=>{if(!p.contains(e.target)&&!b.contains(e.target)){p.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();
 
-$("payOrderForm").addEventListener("submit",async event=>{
- event.preventDefault();
- const button=event.target.querySelector('button[type="submit"]');
- const message=$("payOrderMessage");
- button.disabled=true;button.textContent="Starting Sandbox checkout…";
- message.textContent="Checking your order and starting the test payment…";
- try{
-  const response=await fetch(SUPABASE_URL+"/functions/v1/mpesa-stk-push",{
-   method:"POST",
-   headers:{"Content-Type":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY},
-   body:JSON.stringify({
-    order_code:$("payOrderCode").value.trim(),
-    email:$("payOrderEmail").value.trim(),
-    phone:$("payOrderPhone").value.trim()
-   })
-  });
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok||!result.ok){message.textContent=result.error||"Sandbox payment could not start. No payment has been confirmed.";return;}
-  message.textContent=result.message||"Sandbox test prompt sent. This is not a live payment.";
- }catch(error){
-  console.error("Post-preview payment request failed",error);
-  message.textContent="Could not reach the Sandbox payment service. No payment is confirmed.";
- }finally{button.disabled=false;button.textContent="Continue to Sandbox payment";}
-});
+// Online STK checkout is intentionally disabled until live Daraja production approval.
 
 $("downloadForm").addEventListener("submit",async event=>{
  event.preventDefault();
