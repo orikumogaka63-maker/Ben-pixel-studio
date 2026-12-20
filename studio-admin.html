@@ -60,7 +60,7 @@ async function loadAdminOrders(){
    photoLink.onclick=async event=>{
     event.preventDefault();photoLink.textContent="Preparing secure link…";
     const {data,error}=await db.storage.from("customer-uploads").createSignedUrl(order.customer_photo_path,3600);
-    if(error||!data?.signedUrl){photoLink.textContent="Could not open photo";return;}
+    if(error||!data?.signedUrl){console.error("Customer photo link failed:",error);photoLink.textContent=error?.message||"Could not create a secure photo link. Check Storage SELECT permissions.";return;}
     window.open(data.signedUrl,"_blank","noopener,noreferrer");photoLink.textContent="Open private photo";
    };
    customerPhotoBox.append(photoNote,photoLink);
@@ -111,7 +111,7 @@ async function loadAdminOrders(){
     const {error:updateError}=await db.from("orders").update({preview_poster_path:path,preview_sent_at:new Date().toISOString()}).eq("id",order.id);
     if(updateError)throw updateError;
     order.preview_poster_path=path;await previewButtonLink();
-   }catch(err){console.error("Preview upload failed",err);previewNote.textContent="Preview upload failed. Check private storage permissions and try again.";}
+   }catch(err){console.error("Preview upload failed",err);previewNote.textContent="Preview upload failed: "+(err?.message||"Unknown error");}
    finally{previewButton.disabled=false;}
   };
   previewBox.append(previewTitle,previewInput,previewButton,previewNote,previewLinks);card.append(previewBox);
@@ -143,7 +143,7 @@ async function loadAdminOrders(){
      const em=document.createElement("a");em.href="mailto:"+encodeURIComponent(order.customer_email||"")+"?subject="+encodeURIComponent("Your final poster is ready · "+order.order_code)+"&body="+encodeURIComponent(finalMsg);em.className="btn small";em.textContent="Notify by email";
      delivery.append(wa,em);
      uploadStatus.textContent="Final poster uploaded privately. Send both notifications using the buttons. The buttons open message drafts; send each one in its app.";
-    }catch(err){console.error("Final poster upload failed",err);uploadStatus.textContent="Upload failed. Check storage access and try again.";}
+    }catch(err){console.error("Final poster upload failed",err);uploadStatus.textContent="Final poster upload failed: "+(err?.message||"Unknown error");}
     finally{upload.disabled=false;}
    };
    delivery.append(uploadLabel,fileInput,upload,uploadStatus);card.append(delivery);
