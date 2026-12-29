@@ -81,7 +81,7 @@ body{background:radial-gradient(ellipse at 82% 0%,#123c68 0,transparent 34%),rad
 <a class="brand" href="index.html" style="text-decoration:none">BEN <span>PIXEL STUDIO</span></a>
 <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mainMenu"><span></span><span></span><span></span><b class="sr-only">Open menu</b></button>
 <div class="links" id="mainMenu">
-<a href="index.html">Home</a><a href="samples.html">Poster samples</a><a href="pricing.html">Pricing</a><a href="about.html">About us</a><a href="order.html">Place an order</a><a href="my-orders.html">My orders</a>
+<a href="index.html">Home</a><a href="samples.html">Poster samples</a><a href="pricing.html">Pricing</a><a href="about.html">About us</a><a href="reviews.html">Customer reviews</a><a href="order.html">Place an order</a><a href="my-orders.html">My orders</a>
 </div></nav></div></header>
 <main>
 <div class="wrap">
@@ -202,7 +202,14 @@ body{background:radial-gradient(ellipse at 82% 0%,#123c68 0,transparent 34%),rad
  </div>
 </section>
 
-<footer class="footer"><div class="wrap footer-grid"><div>© <span id="year"></span> <strong>BEN PIXEL STUDIO</strong><br><span class="muted">Your Vision. Our Creativity.</span></div><div class="footer-links"><a href="samples.html">Portfolio</a><a href="pricing.html">Pricing</a><a href="#faq">FAQs</a><a href="order.html">Place an order</a><a href="my-orders.html">My orders</a></div><span class="muted">Designed with purpose.</span></div></footer>
+<section id="customer-reviews">
+ <div class="section-head"><div><div class="eyebrow">Real customer feedback</div><h2>What customers say</h2><div class="muted">Honest feedback from people who have received designs from the studio.</div></div><a class="btn secondary" href="reviews.html">Read reviews & share yours ↗</a></div>
+ <div id="homeReviewsStatus" class="muted" role="status">Loading approved customer reviews…</div>
+ <div id="homeReviewsList" class="grid" style="margin-top:16px"></div>
+ <div class="note" style="margin-top:18px">Have you received a poster from us? <a href="reviews.html">Share your honest experience</a>. Reviews are checked before they appear here.</div>
+</section>
+
+<footer class="footer"><div class="wrap footer-grid"><div>© <span id="year"></span> <strong>BEN PIXEL STUDIO</strong><br><span class="muted">Your Vision. Our Creativity.</span></div><div class="footer-links"><a href="samples.html">Portfolio</a><a href="pricing.html">Pricing</a><a href="reviews.html">Customer reviews</a><a href="#faq">FAQs</a><a href="order.html">Place an order</a><a href="my-orders.html">My orders</a></div><span class="muted">Designed with purpose.</span></div></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script>
 const orders=[];
@@ -221,6 +228,23 @@ try {
   $("connectionMessage").textContent="Database connection could not be started. Please refresh and try again.";
 }
 $("year").textContent=new Date().getFullYear();
+if(db){
+ db.from("customer_reviews").select("display_name,rating,service_type,review_text,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(3).then(({data,error})=>{
+  const status=$("homeReviewsStatus"),list=$("homeReviewsList");
+  list.replaceChildren();
+  if(error){status.textContent="Customer reviews are temporarily unavailable.";return;}
+  if(!data?.length){status.textContent="No reviews have been published yet. Be one of the first customers to share feedback.";return;}
+  status.textContent=data.length+" approved customer review(s).";
+  data.forEach(review=>{
+   const card=document.createElement("article");card.className="card";
+   const stars=document.createElement("div");stars.style.color="#f0c66b";stars.style.letterSpacing="2px";stars.textContent="★".repeat(review.rating)+"☆".repeat(5-review.rating);
+   const quote=document.createElement("p");quote.textContent="“"+review.review_text+"”";
+   const meta=document.createElement("p");meta.className="muted";meta.style.fontSize=".86rem";meta.textContent=review.display_name+" · "+review.service_type;
+   card.append(stars,quote,meta);list.append(card);
+  });
+ });
+}else{$("homeReviewsStatus").textContent="Customer reviews are temporarily unavailable. Please refresh the page.";}
+
 const requestedCategory=new URLSearchParams(window.location.search).get("category");
 if(requestedCategory){
  const categoryField=$("category");
