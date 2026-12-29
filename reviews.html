@@ -78,7 +78,7 @@ main{padding:34px 0 60px}.eyebrow{color:var(--gold);font-weight:800;text-transfo
   event.preventDefault();
   const button=$("submitReview"),status=$("formStatus");
   if($("website").value){status.textContent="Thanks. Your submission could not be accepted.";return;}
-  const row={display_name:$("displayName").value.trim(),rating:Number($("rating").value),service_type:$("serviceType").value,review_text:$("reviewText").value.trim(),consent_to_publish:$("consent").checked,status:"pending"};
+  const row={display_name:$("displayName").value.trim(),rating:Number($("rating").value),service_type:$("serviceType").value,review_text:$("reviewText").value.trim(),consent_to_publish:$("consent").checked};
   if(!row.consent_to_publish){status.textContent="Please confirm permission before submitting.";return;}
   button.disabled=true;button.textContent="Submitting…";status.textContent="Sending your feedback securely…";
   try{
