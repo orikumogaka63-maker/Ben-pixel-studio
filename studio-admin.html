@@ -22,6 +22,11 @@
 <div class="panel hidden" id="adminDashboard">
 <div class="order-top"><h2>Customer orders</h2><div><button class="btn secondary small" id="adminRefresh" type="button">Refresh</button> <button class="btn secondary small" id="adminLogout" type="button">Sign out</button></div></div>
 <div id="adminOrdersMessage" class="muted">Loading orders…</div><div id="ordersList" class="order-list"></div>
+<div class="panel" id="adminReviewsPanel" style="margin-top:20px">
+ <div class="order-top"><h2>Customer feedback</h2><button class="btn secondary small" id="reviewsRefresh" type="button">Refresh reviews</button></div>
+ <p class="muted">New reviews stay private until you approve them. Publish genuine feedback fairly, including constructive criticism.</p>
+ <div id="adminReviewsMessage" class="muted">Loading reviews…</div><div id="adminReviewsList" class="order-list"></div>
+</div>
 </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
@@ -154,13 +159,46 @@ async function loadAdminOrders(){
   $("ordersList").append(card);
  });
 }
+async function loadAdminReviews(){
+ const message=$("adminReviewsMessage"),list=$("adminReviewsList");
+ if(!message||!list)return;
+ message.textContent="Loading customer feedback…";list.replaceChildren();
+ const {data,error}=await db.from("customer_reviews")
+  .select("id,display_name,rating,service_type,review_text,status,created_at")
+  .order("created_at",{ascending:false}).limit(100);
+ if(error){message.textContent="Could not load reviews. Check administrator access and review-table policies.";return;}
+ if(!data?.length){message.textContent="No customer feedback has been submitted yet.";return;}
+ message.textContent=data.length+" review(s) in the moderation queue.";
+ data.forEach(review=>{
+  const card=document.createElement("article");card.className="order";
+  const title=document.createElement("h3");title.textContent=review.display_name+" · "+review.rating+"/5 stars";
+  const meta=document.createElement("p");meta.className="muted";
+  meta.textContent=review.service_type+" · "+review.status+" · "+new Date(review.created_at).toLocaleString();
+  const body=document.createElement("p");body.textContent=review.review_text;
+  const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.flexWrap="wrap";
+  const approve=document.createElement("button");approve.className="btn small";approve.type="button";approve.textContent=review.status==="approved"?"Approved":"Approve";
+  approve.disabled=review.status==="approved";
+  const reject=document.createElement("button");reject.className="btn secondary small";reject.type="button";reject.textContent=review.status==="rejected"?"Rejected":"Reject";
+  reject.disabled=review.status==="rejected";
+  const result=document.createElement("span");result.className="muted";result.style.alignSelf="center";
+  const setStatus=async status=>{
+   approve.disabled=true;reject.disabled=true;result.textContent="Saving…";
+   const {error}=await db.from("customer_reviews").update({status}).eq("id",review.id);
+   if(error){result.textContent="Could not save status.";approve.disabled=review.status==="approved";reject.disabled=review.status==="rejected";return;}
+   result.textContent="Saved.";void loadAdminReviews();
+  };
+  approve.onclick=()=>setStatus("approved");
+  reject.onclick=()=>setStatus("rejected");
+  actions.append(approve,reject,result);card.append(title,meta,body,actions);list.append(card);
+ });
+}
 function renderAdminSession(user){
  const allowed=!!user&&user.id===ADMIN_USER_ID;
  const dashboard=$("adminDashboard");
  const wasVisible=!dashboard.classList.contains("hidden");
  $("adminSignInPanel").classList.toggle("hidden",allowed);
  dashboard.classList.toggle("hidden",!allowed);
- if(allowed&&!wasVisible) setTimeout(()=>{void loadAdminOrders();},0);
+ if(allowed&&!wasVisible) setTimeout(()=>{void loadAdminOrders();void loadAdminReviews();},0);
 }
 $("adminLogin").onclick=async()=>{
  const button=$("adminLogin"),message=$("adminLoginMessage");
@@ -183,7 +221,8 @@ $("adminLogin").onclick=async()=>{
   button.disabled=false;
  }
 };
-$("adminRefresh").onclick=loadAdminOrders;
+$("adminRefresh").onclick=async()=>{await loadAdminOrders();await loadAdminReviews();};
+$("reviewsRefresh").onclick=loadAdminReviews;
 $("adminLogout").onclick=async()=>{await db.auth.signOut();$("adminDashboard").classList.add("hidden");$("adminSignInPanel").classList.remove("hidden");};
 if(db){
  db.auth.onAuthStateChange((_event,session)=>{
