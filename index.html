@@ -72,13 +72,17 @@ body{background:radial-gradient(ellipse at 82% 0%,#123c68 0,transparent 34%),rad
 @media(max-width:480px){.links a:nth-child(2){display:inline}.brand{font-size:.88rem;letter-spacing:.2px}.brand:before{width:30px;height:30px}.hero-art{transform:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
+.menu-toggle{display:none;border:1px solid var(--line);background:#102746;color:#fff;border-radius:11px;width:44px;height:42px;padding:9px;cursor:pointer}.menu-toggle span{display:block;height:2px;background:#fff;margin:5px 0;border-radius:2px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){.top nav{position:relative;flex-wrap:wrap}.menu-toggle{display:block}.links{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;padding:12px;background:#081827;border:1px solid var(--line);border-radius:14px;box-shadow:0 15px 40px #0009;flex-direction:column;align-items:stretch;gap:0;white-space:normal;overflow:visible}.links.open{display:flex}.links a{display:block;padding:12px 10px;font-size:1rem;border-bottom:1px solid #ffffff12}.links a:last-child{border:0}.links a:nth-child(2){display:block}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap"><nav>
-  <a class="brand" href="#home" style="text-decoration:none">BEN <span>PIXEL STUDIO</span></a>
-  <div class="links"><a href="#samples">Portfolio</a><a href="#pricing">Pricing</a><a href="#about">About</a><a href="#order">Order</a><a href="#customer">My orders</a></div>
-</nav></div></header>
+<a class="brand" href="index.html" style="text-decoration:none">BEN <span>PIXEL STUDIO</span></a>
+<button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mainMenu"><span></span><span></span><span></span><b class="sr-only">Open menu</b></button>
+<div class="links" id="mainMenu">
+<a href="index.html">Home</a><a href="samples.html">Poster samples</a><a href="pricing.html">Pricing</a><a href="about.html">About us</a><a href="order.html">Place an order</a><a href="my-orders.html">My orders</a>
+</div></nav></div></header>
 <main>
 <div class="wrap">
 <section class="hero" id="home">
@@ -416,5 +420,6 @@ $("downloadForm").addEventListener("submit",async event=>{
 </script>
 
 <a class="mobile-order-cta" href="#order">Request a poster ↗</a>
+<script>(()=>{const b=document.getElementById('menuToggle'),m=document.getElementById('mainMenu');if(!b||!m)return;b.addEventListener('click',()=>{const open=m.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});m.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{m.classList.remove('open');b.setAttribute('aria-expanded','false');}));document.addEventListener('click',e=>{if(!m.contains(e.target)&&!b.contains(e.target)){m.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();</script>
 </body>
 </html>
