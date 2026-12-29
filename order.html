@@ -60,13 +60,33 @@ body{background:radial-gradient(ellipse at 82% 0%,#123c68 0,transparent 34%),rad
 
 .menu-toggle{display:none;border:1px solid var(--line);background:#102746;color:#fff;border-radius:11px;width:44px;height:42px;padding:9px;cursor:pointer}.menu-toggle span{display:block;height:2px;background:#fff;margin:5px 0;border-radius:2px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:760px){.top nav{position:relative;flex-wrap:wrap}.menu-toggle{display:block}.links{display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;padding:12px;background:#081827;border:1px solid var(--line);border-radius:14px;box-shadow:0 15px 40px #0009;flex-direction:column;align-items:stretch;gap:0;white-space:normal;overflow:visible}.links.open{display:flex}.links a{display:block;padding:12px 10px;font-size:1rem;border-bottom:1px solid #ffffff12}.links a:last-child{border:0}.links a:nth-child(2){display:block}}
-</style><style>body{min-height:100vh}.page-intro{padding:34px 0 0}.page-intro h1{font-size:clamp(2rem,5vw,3rem);margin:5px 0}.page-main{padding-top:12px}.page-main section{padding-top:24px}.page-main .section-head{margin-bottom:18px}.page-main .panel{margin-bottom:14px}@media(max-width:760px){.page-intro{padding-top:25px}}</style></head><body><header class="top"><div class="wrap"><nav>
+</style><style>body{min-height:100vh}.page-intro{padding:34px 0 0}.page-intro h1{font-size:clamp(2rem,5vw,3rem);margin:5px 0}.page-main{padding-top:12px}.page-main section{padding-top:24px}.page-main .section-head{margin-bottom:18px}.page-main .panel{margin-bottom:14px}@media(max-width:760px){.page-intro{padding-top:25px}}</style><style>
+.idea-builder{background:radial-gradient(circle at 100% 0%,#2457d655,transparent 38%),linear-gradient(145deg,#122f50,#0a1a2d);border-color:#4776a7}
+.idea-kicker{font-size:.75rem;font-weight:900;letter-spacing:2px;color:#f0c66b}
+.idea-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:12px 0 18px}
+.idea-fields label{margin-top:8px}
+.idea-fields select{background:#081827}
+@media(max-width:560px){.idea-fields{grid-template-columns:1fr}.idea-builder .btn{width:100%}}
+</style></head><body><header class="top"><div class="wrap"><nav>
 <a class="brand" href="index.html" style="text-decoration:none">BEN <span>PIXEL STUDIO</span></a>
 <button class="menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="mainMenu"><span></span><span></span><span></span><b class="sr-only">Open menu</b></button>
 <div class="links" id="mainMenu">
 <a href="index.html">Home</a><a href="samples.html">Poster samples</a><a href="pricing.html">Pricing</a><a href="about.html">About us</a><a href="order.html">Place an order</a><a href="my-orders.html">My orders</a>
 </div></nav></div></header><main class="wrap"><div class="page-intro"><div class="eyebrow">BEN PIXEL STUDIO</div><h1>Place your design request</h1></div><div class="page-main"><section id="order">
  <div class="section-head"><div><div class="eyebrow">Start a project</div><h2>Request your poster</h2><div class="muted">Complete the form to send your design request to BEN PIXEL STUDIO.</div></div></div>
+ <div class="panel idea-builder" id="ideaBuilder" style="margin-bottom:18px">
+  <div class="idea-kicker">✨ MAKE IT YOURS</div>
+  <h3 style="margin:5px 0 6px;font-size:1.45rem">Not sure what design you want?</h3>
+  <p class="muted" style="margin-top:0">Build a quick poster idea in a few taps. We’ll turn your choices into a brief you can edit before sending.</p>
+  <div class="idea-fields">
+   <div><label for="ideaType">What are you promoting?</label><select id="ideaType"><option value="Birthday">Birthday</option><option value="Church">Church service or conference</option><option value="Graduation">Graduation</option><option value="Event">Special event</option><option value="Business advertisement">Business</option><option value="Music promotion">Music or artist</option><option value="Product promotion">Product</option><option value="Wedding">Wedding</option><option value="School">School</option><option value="Campaign">Campaign</option><option value="Sports">Sports</option><option value="Social media">Social media post</option></select></div>
+   <div><label for="ideaStyle">Choose a design style</label><select id="ideaStyle"><option>Modern and clean</option><option>Bold and energetic</option><option>Elegant and classy</option><option>Luxury and premium</option><option>Fun and colourful</option><option>Minimal and simple</option><option>Let the designer choose</option></select></div>
+   <div><label for="ideaColours">Colour direction</label><select id="ideaColours"><option>Navy and gold</option><option>Royal blue and cyan</option><option>Black and gold</option><option>Soft pastel colours</option><option>Bright and vibrant colours</option><option>Green and white</option><option>Let the designer choose</option></select></div>
+   <div><label for="ideaFormat">Where will you use it?</label><select id="ideaFormat"><option>Social media post</option><option>Instagram story / status</option><option>A4 poster</option><option>Other / please advise</option></select></div>
+  </div>
+  <button class="btn" id="buildIdea" type="button">Create my design brief ↗</button>
+  <p id="ideaFeedback" class="muted" role="status" aria-live="polite" style="margin:12px 0 0;font-size:.9rem">Your choices will be added to the order form. You can edit the brief before submitting.</p>
+ </div>
  <div class="two">
   <form class="panel" id="orderForm">
    <label for="customerName">Your name</label><input id="customerName" required maxlength="80" placeholder="Full name">
@@ -96,4 +116,37 @@ msg.textContent='Sending your request…';const row={customer_name:$('customerNa
 catch(err){if(path){try{await db.storage.from('customer-uploads').remove([path]);}catch(clean){console.warn(clean);}}console.error('Order submission error',err);msg.textContent=err?.message||'We could not submit your request. Please try again.';}
 finally{busy=false;btn.disabled=false;btn.textContent='Send my design request ↗';}});
 $('customerPhoto')?.addEventListener('change',()=>{const f=$('customerPhoto').files?.[0];$('photoPreview').textContent=f?'Selected: '+f.name+' — it will be compressed before upload.':'';});
-})();</script><script>(()=>{const b=document.getElementById('menuToggle'),m=document.getElementById('mainMenu');if(!b||!m)return;b.addEventListener('click',()=>{const open=m.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});m.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{m.classList.remove('open');b.setAttribute('aria-expanded','false');}));document.addEventListener('click',e=>{if(!m.contains(e.target)&&!b.contains(e.target)){m.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();</script></body></html>
+})();</script><script>(()=>{const b=document.getElementById('menuToggle'),m=document.getElementById('mainMenu');if(!b||!m)return;b.addEventListener('click',()=>{const open=m.classList.toggle('open');b.setAttribute('aria-expanded',String(open));});m.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{m.classList.remove('open');b.setAttribute('aria-expanded','false');}));document.addEventListener('click',e=>{if(!m.contains(e.target)&&!b.contains(e.target)){m.classList.remove('open');b.setAttribute('aria-expanded','false');}});})();</script><script>
+(()=>{const button=document.getElementById('buildIdea');if(!button)return;button.addEventListener('click',()=>{
+ const type=document.getElementById('ideaType').value;
+ const style=document.getElementById('ideaStyle').value;
+ const colours=document.getElementById('ideaColours').value;
+ const format=document.getElementById('ideaFormat').value;
+ const category=document.getElementById('category');
+ const size=document.getElementById('size');
+ const details=document.getElementById('details');
+ const feedback=document.getElementById('ideaFeedback');
+ if(!category||!size||!details)return;
+ category.value=type;
+ category.dispatchEvent(new Event('change',{bubbles:true}));
+ size.value=format;
+ const brief=[
+  'POSTER DESIGN BRIEF',
+  'Poster type: '+type,
+  'Design style: '+style,
+  'Preferred colours: '+colours,
+  'Preferred format: '+format,
+  '',
+  'Main headline / exact wording: [Add the words that must appear]',
+  'Name / event / product details: [Add details]',
+  'Date, time and venue (if relevant): [Add details]',
+  'Contact details or social handles (if needed): [Add details]',
+  'Extra instructions: [Add any other preferences]'
+ ].join('\n');
+ details.value=brief;
+ details.dispatchEvent(new Event('input',{bubbles:true}));
+ feedback.textContent='Your brief is ready below. Replace the bracketed prompts with your real details, then review the price and submit when ready.';
+ details.focus({preventScroll:true});
+ document.getElementById('orderForm')?.scrollIntoView({behavior:'smooth',block:'start'});
+ });})();
+</script></body></html>
