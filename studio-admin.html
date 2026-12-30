@@ -7,7 +7,7 @@
 <style>
 :root{color-scheme:dark;--bg:#07111f;--panel:#101f32;--ink:#f4f8ff;--muted:#a9b9ce;--blue:#42a5ff;--cyan:#6ee7f9;--line:#29415d}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}.wrap{width:min(900px,92%);margin:36px auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}h1,h2,h3{margin-top:0}.muted{color:var(--muted)}label{display:block;font-weight:700;margin:12px 0 6px}input,select{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#081625;color:var(--ink);font:inherit}.btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--blue),var(--cyan));color:#04111f;font-weight:800;cursor:pointer}.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}.small{padding:8px 11px;font-size:.88rem}.hidden{display:none!important}.success{color:#b8f5d7}.order-list{display:grid;gap:12px}.order{background:#0a1929;border:1px solid var(--line);border-radius:12px;padding:14px}.order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-</style>
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.stat{border:1px solid var(--line);background:#0a1929;border-radius:12px;padding:13px}.stat span{display:block;color:var(--muted);font-size:.82rem}.stat strong{display:block;font-size:1.7rem;margin-top:4px}@media(max-width:620px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
 </head>
 <body><main class="wrap">
 <h1>BEN PIXEL STUDIO — Admin</h1>
@@ -21,6 +21,7 @@
 </div>
 <div class="panel hidden" id="adminDashboard">
 <div class="order-top"><h2>Customer orders</h2><div><button class="btn secondary small" id="adminRefresh" type="button">Refresh</button> <button class="btn secondary small" id="adminLogout" type="button">Sign out</button></div></div>
+<div class="stats-grid" id="adminStats" aria-label="Order statistics"><article class="stat"><span>Total orders</span><strong id="statTotal">—</strong></article><article class="stat"><span>Pending work</span><strong id="statPending">—</strong></article><article class="stat"><span>Completed</span><strong id="statCompleted">—</strong></article><article class="stat"><span>Payments verified</span><strong id="statPaid">—</strong></article></div>
 <div id="adminOrdersMessage" class="muted">Loading orders…</div><div id="ordersList" class="order-list"></div>
 <div class="panel" id="adminReviewsPanel" style="margin-top:20px">
  <div class="order-top"><h2>Customer feedback</h2><button class="btn secondary small" id="reviewsRefresh" type="button">Refresh reviews</button></div>
@@ -42,6 +43,7 @@ function adminMessage(message,isError=false){
  const el=$("adminOrdersMessage"); if(!el)return;
  el.textContent=message; el.style.color=isError?"#ffb4a9":"";
 }
+function renderAdminStats(rows){const total=rows.length;const pending=rows.filter(o=>!["completed","delivered"].includes(String(o.status||"").toLowerCase())).length;const completed=total-pending;const paid=rows.filter(o=>String(o.payment_status||"").toLowerCase()==="paid").length;$("statTotal").textContent=total;$("statPending").textContent=pending;$("statCompleted").textContent=completed;$("statPaid").textContent=paid;}
 async function loadAdminOrders(){
  if(!db){adminMessage("Database connection unavailable.",true);return;}
  adminMessage("Loading customer orders…");
@@ -50,6 +52,7 @@ async function loadAdminOrders(){
   .select("id,customer_name,customer_email,contact,design_type,preferred_format,instructions,order_code,status,payment_status,amount_kes,mpesa_receipt_number,customer_photo_path,preview_poster_path,preview_sent_at,final_poster_path,final_ready_at,created_at")
   .order("created_at",{ascending:false}).limit(100);
  if(error){adminMessage("Could not load orders. Check administrator access and database policies.",true);return;}
+ renderAdminStats(data||[]);
  if(!data?.length){adminMessage("No customer orders have been submitted yet.");return;}
  adminMessage(data.length+" recent order(s) loaded.");
  data.forEach(order=>{
