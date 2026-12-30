@@ -43,7 +43,7 @@ function adminMessage(message,isError=false){
  const el=$("adminOrdersMessage"); if(!el)return;
  el.textContent=message; el.style.color=isError?"#ffb4a9":"";
 }
-function renderAdminStats(rows){const total=rows.length;const pending=rows.filter(o=>!["completed","delivered"].includes(String(o.status||"").toLowerCase())).length;const completed=total-pending;const paid=rows.filter(o=>String(o.payment_status||"").toLowerCase()==="paid").length;$("statTotal").textContent=total;$("statPending").textContent=pending;$("statCompleted").textContent=completed;$("statPaid").textContent=paid;}
+function renderAdminStats(rows){const total=rows.length;const completed=rows.filter(o=>!!o.final_ready_at||["completed","delivered"].includes(String(o.status||"").toLowerCase())).length;const pending=total-completed;const paid=rows.filter(o=>String(o.payment_status||"").toLowerCase()==="paid").length;$("statTotal").textContent=total;$("statPending").textContent=pending;$("statCompleted").textContent=completed;$("statPaid").textContent=paid;}
 async function loadAdminOrders(){
  if(!db){adminMessage("Database connection unavailable.",true);return;}
  adminMessage("Loading customer orders…");
